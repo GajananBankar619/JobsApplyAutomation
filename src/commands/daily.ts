@@ -3,7 +3,7 @@
 
 import { loadConfig } from '../config/configLoader.js';
 import { logger } from '../utils/logger.js';
-import { scrapeNaukri } from './scrape.js';
+import { scrapeNaukri, scrapeIndeed } from './scrape.js';
 import { matchJobs } from './match.js';
 import { applyToJobs } from './apply.js';
 import { manualApply } from './manual-apply.js';
@@ -19,11 +19,17 @@ export interface DailyOptions {
   dryRun?: boolean;
 }
 
-const DEFAULT_SEARCHES = [
+const DEFAULT_NAUKRI_SEARCHES = [
   { keywords: 'playwright test automation', location: undefined },
   { keywords: 'playwright SDET', location: 'Pune' },
   { keywords: 'SDET automation engineer', location: undefined },
   { keywords: 'senior QA automation playwright', location: undefined },
+];
+
+const DEFAULT_INDEED_SEARCHES = [
+  { keywords: 'playwright test automation', location: undefined },
+  { keywords: 'SDET playwright', location: 'Pune' },
+  { keywords: 'senior QA automation engineer', location: undefined },
 ];
 
 export async function runDaily(options: DailyOptions): Promise<void> {
@@ -32,19 +38,20 @@ export async function runDaily(options: DailyOptions): Promise<void> {
   const maxApply = options.maxApply ?? 15;
   const dryRun = options.dryRun ?? false;
 
-  const searches = options.keywords && options.keywords.length > 0
-    ? options.keywords.map(k => ({
-        keywords: k,
-        location: options.locations?.[0],
-      }))
-    : DEFAULT_SEARCHES;
+  const naukriSearches = options.keywords && options.keywords.length > 0
+    ? options.keywords.map(k => ({ keywords: k, location: options.locations?.[0] }))
+    : DEFAULT_NAUKRI_SEARCHES;
+
+  const indeedSearches = options.keywords && options.keywords.length > 0
+    ? options.keywords.map(k => ({ keywords: k, location: options.locations?.[0] }))
+    : DEFAULT_INDEED_SEARCHES;
 
   logger.info('=== DAILY JOB APPLICATION PIPELINE ===\n');
 
-  // Step 1: Scrape fresh jobs
+  // Step 1a: Scrape Naukri
   logger.info('[STEP 1/5] Scraping fresh jobs (last 24 hours)...\n');
-  let totalNew = 0;
-  for (const search of searches) {
+  logger.info('--- Naukri ---');
+  for (const search of naukriSearches) {
     try {
       await scrapeNaukri({
         keywords: search.keywords,
@@ -53,7 +60,22 @@ export async function runDaily(options: DailyOptions): Promise<void> {
         recent: true,
       });
     } catch (err) {
-      logger.warn(`Search "${search.keywords}" failed: ${err instanceof Error ? err.message : err}`);
+      logger.warn(`Naukri "${search.keywords}" failed: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+
+  // Step 1b: Scrape Indeed
+  logger.info('\n--- Indeed ---');
+  for (const search of indeedSearches) {
+    try {
+      await scrapeIndeed({
+        keywords: search.keywords,
+        location: search.location,
+        pages: 2,
+        recent: true,
+      });
+    } catch (err) {
+      logger.warn(`Indeed "${search.keywords}" failed: ${err instanceof Error ? err.message : err}`);
     }
   }
 

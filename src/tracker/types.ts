@@ -15,7 +15,7 @@ export enum ApplicationStatus {
 export interface ApplicationRecord {
   id: string;
   jobId: string;
-  source: 'naukri' | 'linkedin';
+  source: 'naukri' | 'linkedin' | 'indeed';
   url: string;
   title: string;
   company: string;

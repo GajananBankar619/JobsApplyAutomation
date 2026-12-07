@@ -3,7 +3,7 @@
 
 import { Command } from 'commander';
 import { logger } from './utils/logger.js';
-import { scrapeNaukri } from './commands/scrape.js';
+import { scrapeNaukri, scrapeIndeed } from './commands/scrape.js';
 import { matchJobs } from './commands/match.js';
 import { trackList, trackStats, trackUpdate, trackExport } from './commands/track.js';
 import { authLogin, authStatus } from './commands/auth.js';
@@ -69,6 +69,27 @@ scrape
       });
     } catch (err) {
       logger.error(`Scrape failed: ${err instanceof Error ? err.message : err}`);
+      process.exit(1);
+    }
+  });
+
+scrape
+  .command('indeed')
+  .description('Scrape Indeed India job listings')
+  .requiredOption('-k, --keywords <keywords>', 'Search keywords')
+  .option('-l, --location <location>', 'Location filter')
+  .option('--pages <n>', 'Maximum pages to scrape', parseInt)
+  .option('--recent', 'Only jobs posted in the last 24 hours')
+  .action(async (opts) => {
+    try {
+      await scrapeIndeed({
+        keywords: opts.keywords,
+        location: opts.location,
+        pages: opts.pages,
+        recent: opts.recent,
+      });
+    } catch (err) {
+      logger.error(`Indeed scrape failed: ${err instanceof Error ? err.message : err}`);
       process.exit(1);
     }
   });
