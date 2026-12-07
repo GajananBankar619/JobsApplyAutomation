@@ -9,12 +9,13 @@ import { ApplicationStatus } from '../tracker/types.js';
 import { browserManager } from '../browser/browserManager.js';
 import { delay } from '../utils/rateLimit.js';
 import { writeFile } from 'node:fs/promises';
-import { exec } from 'node:child_process';
+import { sendEmail, loadEmailCredentials } from '../utils/emailSender.js';
 
 export interface EmailApplyOptions {
   minScore?: number;
   max?: number;
   open?: boolean;
+  send?: boolean;
 }
 
 const EMAIL_REGEX = /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g;
@@ -121,20 +122,12 @@ function generateEmail(job: EmailJobData): { subject: string; body: string } {
   return { subject, body };
 }
 
-function openGmailCompose(to: string, subject: string, body: string): void {
-  const encodedSubject = encodeURIComponent(subject);
-  const encodedBody = encodeURIComponent(body);
-  const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${encodedSubject}&body=${encodedBody}`;
-  exec(`start "" "${gmailUrl}"`, (err) => {
-    if (err) logger.debug(`Failed to open Gmail: ${err.message}`);
-  });
-}
 
 export async function emailApply(options: EmailApplyOptions): Promise<void> {
   const config = await loadConfig();
   const minScore = options.minScore ?? 70;
   const maxJobs = options.max ?? 30;
-  const shouldOpen = options.open ?? true;
+  const shouldSend = options.send ?? true;
 
   const store = new ApplicationStore(resolveFromRoot(config.paths.applicationsDb));
   await store.load();
@@ -207,6 +200,8 @@ export async function emailApply(options: EmailApplyOptions): Promise<void> {
 
   logger.success(`Found ${emailJobs.length} job(s) with email addresses.`);
 
+  const resumePath = resolveFromRoot(config.resume.basePdfPath);
+
   // Export JSON
   const jsonPath = resolveFromRoot('data', 'email-apply-jobs.json');
   await writeFile(jsonPath, JSON.stringify(emailJobs, null, 2), 'utf-8');
@@ -214,10 +209,13 @@ export async function emailApply(options: EmailApplyOptions): Promise<void> {
   // Export readable text with personalized emails
   const textPath = resolveFromRoot('data', 'email-apply-jobs.txt');
   const sections: string[] = [];
+  let sentCount = 0;
+  let failCount = 0;
 
   for (let i = 0; i < emailJobs.length; i++) {
     const job = emailJobs[i];
     const { subject, body } = generateEmail(job);
+    const to = job.emails[0];
 
     sections.push([
       `${'='.repeat(70)}`,
@@ -229,47 +227,50 @@ export async function emailApply(options: EmailApplyOptions): Promise<void> {
       `Location:  ${job.location}`,
       `Salary:    ${job.salary || 'Not disclosed'}`,
       `Job URL:   ${job.url}`,
-      `Send to:   ${job.emails.join(', ')}`,
-      ``,
-      `${'~'.repeat(70)}`,
-      `SUBJECT: ${subject}`,
-      `${'~'.repeat(70)}`,
-      ``,
-      body,
-      ``,
-      `[Remember: Attach Gajanan_Bankar_Resume.pdf before sending]`,
+      `Sent to:   ${to}`,
+      `Subject:   ${subject}`,
       ``,
     ].join('\n'));
+
+    // Send email with resume attached
+    if (shouldSend) {
+      const creds = loadEmailCredentials();
+      if (!creds) {
+        logger.error('Cannot send emails — Gmail credentials not configured.');
+        logger.info('Create .env file with GMAIL_USER and GMAIL_APP_PASSWORD.');
+        logger.info('Emails saved to: ' + textPath);
+        break;
+      }
+
+      logger.info(`  Sending to ${to} — ${job.title} at ${job.company}...`);
+      const sent = await sendEmail({ to, subject, body, resumePath });
+      if (sent) {
+        sentCount++;
+        sections[sections.length - 1] += `Status:    SENT\n`;
+      } else {
+        failCount++;
+        sections[sections.length - 1] += `Status:    FAILED\n`;
+      }
+      await delay(3000 + Math.random() * 2000);
+    }
   }
 
   const header = [
-    `EMAIL APPLICATION LIST`,
+    `EMAIL APPLICATION LOG`,
     `Generated: ${new Date().toLocaleString()}`,
     `Total: ${emailJobs.length} job(s) with email addresses`,
-    `Min Score: ${minScore}%`,
-    ``,
-    `Instructions:`,
-    `  1. Each email below is personalized for the specific job`,
-    `  2. Copy the subject and body, or use the Gmail compose links`,
-    `  3. ALWAYS attach your resume before sending`,
-    `  4. Review and tweak if needed — these are drafts, not final`,
+    `Sent: ${sentCount} | Failed: ${failCount}`,
+    `Resume: ${resumePath}`,
     ``,
   ].join('\n');
 
   await writeFile(textPath, header + '\n' + sections.join('\n'), 'utf-8');
-  logger.success(`Emails exported: ${textPath}`);
+  logger.success(`Log saved: ${textPath}`);
 
-  // Open Gmail compose for each job
-  if (shouldOpen) {
-    logger.info('Opening Gmail compose windows...');
-    for (const job of emailJobs) {
-      const { subject, body } = generateEmail(job);
-      const to = job.emails[0];
-      openGmailCompose(to, subject, body);
-      logger.info(`  Opened compose for: ${job.company} -> ${to}`);
-      await delay(2000);
-    }
-    logger.success(`Opened ${emailJobs.length} Gmail compose window(s).`);
-    logger.info('Attach your resume (Gajanan_Bankar_Resume.pdf) to each email and hit Send.');
+  if (shouldSend && sentCount > 0) {
+    logger.success(`${sentCount} email(s) sent with resume attached.`);
+  }
+  if (failCount > 0) {
+    logger.warn(`${failCount} email(s) failed to send.`);
   }
 }
