@@ -1,0 +1,149 @@
+// ABOUTME: CLI entry point for the naukri-apply job search and auto-apply tool.
+// ABOUTME: Defines all commands using Commander.js and delegates to command handlers.
+
+import { Command } from 'commander';
+import { logger } from './utils/logger.js';
+import { scrapeNaukri } from './commands/scrape.js';
+import { matchJobs } from './commands/match.js';
+import { trackList, trackStats, trackUpdate, trackExport } from './commands/track.js';
+import { authLogin, authStatus } from './commands/auth.js';
+
+const program = new Command();
+
+program
+  .name('naukri-apply')
+  .description('Job search assistant with Naukri auto-apply')
+  .version('1.0.0');
+
+const auth = program.command('auth').description('Manage login sessions');
+
+auth
+  .command('login')
+  .description('Open browser for manual Naukri login and save session')
+  .action(async () => {
+    try {
+      await authLogin();
+    } catch (err) {
+      logger.error(`Auth login failed: ${err instanceof Error ? err.message : err}`);
+      process.exit(1);
+    }
+  });
+
+auth
+  .command('status')
+  .description('Check if saved Naukri session is still valid')
+  .action(async () => {
+    try {
+      await authStatus();
+    } catch (err) {
+      logger.error(`Auth status check failed: ${err instanceof Error ? err.message : err}`);
+      process.exit(1);
+    }
+  });
+
+const scrape = program.command('scrape').description('Scrape job listings from job portals');
+
+scrape
+  .command('naukri')
+  .description('Scrape Naukri job listings')
+  .requiredOption('-k, --keywords <keywords>', 'Search keywords (e.g., "playwright SDET")')
+  .option('-l, --location <location>', 'Location filter (e.g., "Pune")')
+  .option('--exp-min <n>', 'Minimum experience years', parseInt)
+  .option('--exp-max <n>', 'Maximum experience years', parseInt)
+  .option('--pages <n>', 'Maximum pages to scrape', parseInt)
+  .action(async (opts) => {
+    try {
+      await scrapeNaukri({
+        keywords: opts.keywords,
+        location: opts.location,
+        expMin: opts.expMin,
+        expMax: opts.expMax,
+        pages: opts.pages,
+      });
+    } catch (err) {
+      logger.error(`Scrape failed: ${err instanceof Error ? err.message : err}`);
+      process.exit(1);
+    }
+  });
+
+program
+  .command('match')
+  .description('Score scraped jobs against your skill profile')
+  .option('--min-score <n>', 'Minimum score to display', parseInt)
+  .option('--dry-run', 'Show scores without updating statuses')
+  .action(async (opts) => {
+    try {
+      await matchJobs({
+        minScore: opts.minScore,
+        dryRun: opts.dryRun,
+      });
+    } catch (err) {
+      logger.error(`Match failed: ${err instanceof Error ? err.message : err}`);
+      process.exit(1);
+    }
+  });
+
+const track = program.command('track').description('Manage application tracking');
+
+track
+  .command('list')
+  .description('List tracked applications')
+  .option('--status <status>', 'Filter by status (scraped, matched, applied, etc.)')
+  .option('--min-score <n>', 'Filter by minimum match score', parseInt)
+  .option('--source <source>', 'Filter by source (naukri, linkedin)')
+  .action(async (opts) => {
+    try {
+      await trackList({
+        status: opts.status,
+        minScore: opts.minScore,
+        source: opts.source,
+      });
+    } catch (err) {
+      logger.error(`Track list failed: ${err instanceof Error ? err.message : err}`);
+      process.exit(1);
+    }
+  });
+
+track
+  .command('stats')
+  .description('Show application statistics')
+  .action(async () => {
+    try {
+      await trackStats();
+    } catch (err) {
+      logger.error(`Track stats failed: ${err instanceof Error ? err.message : err}`);
+      process.exit(1);
+    }
+  });
+
+track
+  .command('update <id>')
+  .description('Update an application status or notes')
+  .option('--status <status>', 'New status (interview, rejected, offered)')
+  .option('--notes <notes>', 'Add notes to the application')
+  .action(async (id: string, opts) => {
+    try {
+      await trackUpdate(id, {
+        status: opts.status,
+        notes: opts.notes,
+      });
+    } catch (err) {
+      logger.error(`Track update failed: ${err instanceof Error ? err.message : err}`);
+      process.exit(1);
+    }
+  });
+
+track
+  .command('export')
+  .description('Export applications to CSV')
+  .option('-o, --output <path>', 'Output file path', 'applications.csv')
+  .action(async (opts) => {
+    try {
+      await trackExport(opts.output);
+    } catch (err) {
+      logger.error(`Track export failed: ${err instanceof Error ? err.message : err}`);
+      process.exit(1);
+    }
+  });
+
+program.parse();

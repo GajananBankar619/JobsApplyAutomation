@@ -1,0 +1,88 @@
+// ABOUTME: Scrape command handler for fetching job listings from Naukri.
+// ABOUTME: Launches browser, searches with filters, extracts jobs, and saves to tracker.
+
+import { loadConfig } from '../config/configLoader.js';
+import { logger } from '../utils/logger.js';
+import { browserManager } from '../browser/browserManager.js';
+import { NaukriSearchPage } from '../scrapers/naukri/NaukriSearchPage.js';
+import { NaukriJobListPage } from '../scrapers/naukri/NaukriJobListPage.js';
+import { ApplicationStore } from '../tracker/store.js';
+import { ApplicationStatus } from '../tracker/types.js';
+import { resolveFromRoot } from '../utils/fileHelpers.js';
+
+interface ScrapeOptions {
+  keywords: string;
+  location?: string;
+  expMin?: number;
+  expMax?: number;
+  pages?: number;
+}
+
+export async function scrapeNaukri(options: ScrapeOptions): Promise<void> {
+  const config = await loadConfig();
+  const maxPages = options.pages ?? config.scraping.maxPagesPerSearch;
+
+  logger.info(`Searching Naukri for: "${options.keywords}"${options.location ? ` in ${options.location}` : ''}`);
+
+  const store = new ApplicationStore(resolveFromRoot(config.paths.applicationsDb));
+  await store.load();
+
+  const sessionPath = resolveFromRoot(config.paths.sessionsDir, 'naukri.json');
+
+  try {
+    await browserManager.launch({
+      headless: config.scraping.headless,
+      sessionPath,
+    });
+
+    const page = await browserManager.newPage();
+    const searchPage = new NaukriSearchPage(page);
+
+    await searchPage.navigate();
+    await searchPage.searchJobs({
+      keywords: options.keywords,
+      location: options.location,
+      experienceMin: options.expMin,
+      experienceMax: options.expMax,
+    });
+    await searchPage.waitForResults();
+
+    const listPage = new NaukriJobListPage(page);
+    const jobs = await listPage.scrapeAllPages(maxPages);
+
+    let newCount = 0;
+    let dupeCount = 0;
+
+    for (const job of jobs) {
+      const alreadyExists = await store.exists(job.naukriJobId);
+      if (alreadyExists) {
+        dupeCount++;
+        continue;
+      }
+
+      await store.add({
+        jobId: job.naukriJobId,
+        source: 'naukri',
+        url: job.url,
+        title: job.title,
+        company: job.company,
+        location: job.location,
+        salary: job.salary,
+        experience: job.experience,
+        description: job.description,
+        status: ApplicationStatus.SCRAPED,
+        matchScore: 0,
+        matchedSkills: [],
+        missingSkills: [],
+        notes: '',
+      });
+      newCount++;
+    }
+
+    await store.save();
+
+    logger.success(`Found ${jobs.length} jobs across ${maxPages} page(s). ${newCount} new, ${dupeCount} duplicates.`);
+  } finally {
+    await browserManager.close();
+  }
+}

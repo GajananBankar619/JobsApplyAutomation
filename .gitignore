@@ -1,0 +1,7 @@
+node_modules/
+dist/
+data/sessions/
+data/applications.json
+data/resumes/
+*.log
+.env
