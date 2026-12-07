@@ -16,13 +16,15 @@ interface ScrapeOptions {
   expMin?: number;
   expMax?: number;
   pages?: number;
+  recent?: boolean;
 }
 
 export async function scrapeNaukri(options: ScrapeOptions): Promise<void> {
   const config = await loadConfig();
   const maxPages = options.pages ?? config.scraping.maxPagesPerSearch;
 
-  logger.info(`Searching Naukri for: "${options.keywords}"${options.location ? ` in ${options.location}` : ''}`);
+  const recentLabel = options.recent ? ' (last 24 hours)' : '';
+  logger.info(`Searching Naukri for: "${options.keywords}"${options.location ? ` in ${options.location}` : ''}${recentLabel}`);
 
   const store = new ApplicationStore(resolveFromRoot(config.paths.applicationsDb));
   await store.load();
@@ -43,6 +45,7 @@ export async function scrapeNaukri(options: ScrapeOptions): Promise<void> {
       location: options.location,
       experienceMin: options.expMin,
       experienceMax: options.expMax,
+      jobAge: options.recent ? 1 : undefined,
     });
 
     const listPage = new NaukriJobListPage(page);

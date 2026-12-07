@@ -82,6 +82,7 @@ export class NaukriSearchPage {
     location?: string;
     experienceMin?: number;
     experienceMax?: number;
+    jobAge?: number;
   }): Promise<void> {
     const keywords = params.keywords.replace(/\s+/g, '-').toLowerCase();
     let url = `https://www.naukri.com/${keywords}-jobs`;
@@ -92,6 +93,9 @@ export class NaukriSearchPage {
     }
     if (params.experienceMin !== undefined) {
       queryParams.push(`experience=${params.experienceMin}`);
+    }
+    if (params.jobAge !== undefined) {
+      queryParams.push(`jobAge=${params.jobAge}`);
     }
     if (queryParams.length > 0) {
       url += '?' + queryParams.join('&');

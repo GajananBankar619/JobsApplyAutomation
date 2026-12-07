@@ -53,6 +53,7 @@ scrape
   .option('--exp-min <n>', 'Minimum experience years', parseInt)
   .option('--exp-max <n>', 'Maximum experience years', parseInt)
   .option('--pages <n>', 'Maximum pages to scrape', parseInt)
+  .option('--recent', 'Only jobs posted in the last 24 hours')
   .action(async (opts) => {
     try {
       await scrapeNaukri({
@@ -61,6 +62,7 @@ scrape
         expMin: opts.expMin,
         expMax: opts.expMax,
         pages: opts.pages,
+        recent: opts.recent,
       });
     } catch (err) {
       logger.error(`Scrape failed: ${err instanceof Error ? err.message : err}`);
