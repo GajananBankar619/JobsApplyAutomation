@@ -81,6 +81,7 @@ interface EmailJobData {
   salary: string;
   experience: string;
   description: string;
+  jobId: string;
 }
 
 function generateEmail(job: EmailJobData): { subject: string; body: string } {
@@ -133,9 +134,20 @@ export async function emailApply(options: EmailApplyOptions): Promise<void> {
   await store.load();
 
   const allRecords = await store.getAll();
+
+  // Collect emails already sent to avoid duplicates
+  const alreadySentEmails = new Set<string>();
+  for (const r of allRecords) {
+    if (r.notes?.includes('email sent to:')) {
+      const match = r.notes.match(/email sent to: ([^\s]+)/);
+      if (match) alreadySentEmails.add(match[1].toLowerCase());
+    }
+  }
+
   const candidates = allRecords
     .filter(r =>
       r.status !== ApplicationStatus.APPLIED &&
+      !r.notes?.includes('email sent') &&
       r.matchScore >= minScore
     )
     .sort((a, b) => b.matchScore - a.matchScore)
@@ -169,6 +181,13 @@ export async function emailApply(options: EmailApplyOptions): Promise<void> {
         const emails = extractEmails(pageText);
 
         if (emails.length > 0) {
+          // Skip if we already sent to this email address
+          const newEmails = emails.filter(e => !alreadySentEmails.has(e.toLowerCase()));
+          if (newEmails.length === 0) {
+            logger.debug(`  [SKIP] ${job.company} — already emailed ${emails[0]}`);
+            continue;
+          }
+
           emailJobs.push({
             title: job.title,
             company: job.company,
@@ -176,12 +195,13 @@ export async function emailApply(options: EmailApplyOptions): Promise<void> {
             matchScore: job.matchScore,
             matchedSkills: job.matchedSkills,
             url: job.url,
-            emails,
+            emails: newEmails,
             salary: job.salary,
             experience: job.experience,
             description: pageText.slice(0, 500),
+            jobId: job.id,
           });
-          logger.info(`  [EMAIL] ${job.title} at ${job.company} (score: ${job.matchScore}) — ${emails.join(', ')}`);
+          logger.info(`  [EMAIL] ${job.title} at ${job.company} (score: ${job.matchScore}) — ${newEmails.join(', ')}`);
         }
       } catch (err) {
         logger.debug(`Error scanning ${job.company}: ${err instanceof Error ? err.message : err}`);
@@ -247,6 +267,13 @@ export async function emailApply(options: EmailApplyOptions): Promise<void> {
       if (sent) {
         sentCount++;
         sections[sections.length - 1] += `Status:    SENT\n`;
+        alreadySentEmails.add(to.toLowerCase());
+        await store.update(job.jobId, {
+          status: ApplicationStatus.APPLIED,
+          appliedAt: new Date().toISOString(),
+          notes: `email sent to: ${to} (${new Date().toISOString()})`,
+        });
+        await store.save();
       } else {
         failCount++;
         sections[sections.length - 1] += `Status:    FAILED\n`;
