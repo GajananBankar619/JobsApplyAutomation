@@ -136,14 +136,16 @@ program
 
 program
   .command('email-apply')
-  .description('Find jobs with email addresses in descriptions and export with draft emails')
+  .description('Find jobs with email addresses — opens personalized Gmail compose windows')
   .option('--min-score <n>', 'Minimum match score (default: 70)', parseInt)
   .option('--max <n>', 'Maximum jobs to scan', parseInt)
+  .option('--no-open', 'Export emails to file only, do not open Gmail')
   .action(async (opts) => {
     try {
       await emailApply({
         minScore: opts.minScore,
         max: opts.max,
+        open: opts.open,
       });
     } catch (err) {
       logger.error(`Email apply failed: ${err instanceof Error ? err.message : err}`);
