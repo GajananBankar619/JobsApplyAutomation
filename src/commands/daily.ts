@@ -20,22 +20,36 @@ export interface DailyOptions {
 }
 
 const DEFAULT_NAUKRI_SEARCHES = [
+  // Playwright focus
   { keywords: 'playwright test automation', location: undefined },
   { keywords: 'playwright SDET', location: 'Pune' },
-  { keywords: 'SDET automation engineer', location: undefined },
   { keywords: 'senior QA automation playwright', location: undefined },
+  // Selenium + Java focus
+  { keywords: 'selenium java automation tester', location: undefined },
+  { keywords: 'selenium TestNG automation engineer', location: undefined },
+  // API focus
+  { keywords: 'API automation testing REST Assured', location: undefined },
+  { keywords: 'API tester postman REST Assured', location: undefined },
+  // General SDET
+  { keywords: 'SDET automation engineer', location: undefined },
 ];
 
 const DEFAULT_INDEED_SEARCHES = [
+  // Playwright focus
   { keywords: 'playwright test automation', location: undefined },
   { keywords: 'SDET playwright', location: 'Pune' },
+  // Selenium + Java focus
+  { keywords: 'selenium java automation tester', location: undefined },
+  // API focus
+  { keywords: 'API automation REST Assured', location: undefined },
+  // General
   { keywords: 'senior QA automation engineer', location: undefined },
 ];
 
 export async function runDaily(options: DailyOptions): Promise<void> {
   const config = await loadConfig();
   const minScore = options.minScore ?? 50;
-  const maxApply = options.maxApply ?? 15;
+  const maxApply = options.maxApply ?? 25;
   const dryRun = options.dryRun ?? false;
 
   const naukriSearches = options.keywords && options.keywords.length > 0

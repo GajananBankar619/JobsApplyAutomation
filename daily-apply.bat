@@ -1,18 +1,24 @@
 @echo off
-REM Daily job application pipeline
-REM Schedule this in Windows Task Scheduler to run every morning
+REM Daily job application pipeline — runs every morning
+REM Covers: Playwright, Selenium+Java, API Automation jobs
+REM Sources: Naukri + Indeed
 REM
-REM IMPORTANT: Run "npx tsx src/cli.ts auth login" first to save your session
-REM Sessions typically last 24-48 hours before needing refresh
+REM Schedule in Windows Task Scheduler for 9:00 AM daily
+REM IMPORTANT: Run "npx tsx src/cli.ts auth login" if session expires (~48h)
 
 cd /d "C:\Users\gajanan.bankar\Documents\LinkedinAppTest"
 
 echo ============================================
 echo  DAILY JOB APPLICATION - %date% %time%
+echo  Targeting: Playwright, Selenium+Java, API
+echo  Sources: Naukri + Indeed
 echo ============================================
 
-npx tsx src/cli.ts daily --max-apply 15
+npx tsx src/cli.ts daily --max-apply 25
 
 echo.
-echo Pipeline complete. Check "npx tsx src/cli.ts track stats" for results.
+echo ============================================
+echo  PIPELINE COMPLETE
+echo ============================================
+npx tsx src/cli.ts track stats
 pause
