@@ -10,6 +10,7 @@ import { authLogin, authStatus } from './commands/auth.js';
 import { applyToJobs } from './commands/apply.js';
 import { manualApply } from './commands/manual-apply.js';
 import { emailApply } from './commands/email-apply.js';
+import { runDaily } from './commands/daily.js';
 import { tailorResume } from './commands/resume.js';
 
 const program = new Command();
@@ -149,6 +150,33 @@ program
       });
     } catch (err) {
       logger.error(`Email apply failed: ${err instanceof Error ? err.message : err}`);
+      process.exit(1);
+    }
+  });
+
+program
+  .command('daily')
+  .description('Run full daily pipeline: scrape -> match -> auto-apply -> manual-apply -> email-apply')
+  .option('-k, --keywords <keywords...>', 'Custom search keywords (default: playwright, SDET, QA automation)')
+  .option('-l, --locations <locations...>', 'Location filters')
+  .option('--min-score <n>', 'Minimum match score (default: 50)', parseInt)
+  .option('--max-apply <n>', 'Max auto-apply per run (default: 15)', parseInt)
+  .option('--skip-manual', 'Skip company-site manual apply step')
+  .option('--skip-email', 'Skip email apply step')
+  .option('--dry-run', 'Preview everything without submitting or opening')
+  .action(async (opts) => {
+    try {
+      await runDaily({
+        keywords: opts.keywords,
+        locations: opts.locations,
+        minScore: opts.minScore,
+        maxApply: opts.maxApply,
+        skipManual: opts.skipManual,
+        skipEmail: opts.skipEmail,
+        dryRun: opts.dryRun,
+      });
+    } catch (err) {
+      logger.error(`Daily pipeline failed: ${err instanceof Error ? err.message : err}`);
       process.exit(1);
     }
   });
