@@ -19,9 +19,9 @@ export const INDEED_SELECTORS = {
 
   detail: {
     fullDescription: 'div#jobDescriptionText, div.jobsearch-jobDescriptionText, div.jobsearch-JobComponent-description',
-    applyButton: 'button#indeedApplyButton, button[id*="indeedApply"], button.css-1234, div.jobsearch-IndeedApplyButton button',
-    companySiteButton: 'a[data-testid="apply-button-link"], a.css-1234[href*="clk"], button[aria-label*="company site"]',
-    alreadyApplied: 'div[class*="applied"], span:has-text("Applied")',
+    applyButton: 'button#indeedApplyButton, button[id*="indeedApply"], div.jobsearch-IndeedApplyButton button',
+    companySiteButton: 'button.css-g5y9jx, a[data-testid="apply-button-link"]',
+    alreadyApplied: 'div[class*="applied"]',
   },
 
   login: {
