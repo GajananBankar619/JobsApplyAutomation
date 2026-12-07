@@ -83,7 +83,7 @@ export async function applyToJobs(options: ApplyCommandOptions): Promise<void> {
     await checkPage.goto('https://www.naukri.com', { waitUntil: 'domcontentloaded', timeout: 20000 });
     for (let i = 0; i < 8; i++) {
       await new Promise(r => setTimeout(r, 2000));
-      const bodyLen = await checkPage.locator('body').evaluate(el => el.innerText.length);
+      const bodyLen = await checkPage.locator('body').evaluate(el => (el as HTMLElement).innerText?.length ?? 0);
       if (bodyLen > 200) break;
     }
     const isLoggedIn = await checkPage.locator('a[href*="mnjuser"], .nI-gNb-drawer__icon, [class*="user-icon"]')

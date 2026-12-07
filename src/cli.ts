@@ -8,6 +8,7 @@ import { matchJobs } from './commands/match.js';
 import { trackList, trackStats, trackUpdate, trackExport } from './commands/track.js';
 import { authLogin, authStatus } from './commands/auth.js';
 import { applyToJobs } from './commands/apply.js';
+import { manualApply } from './commands/manual-apply.js';
 import { tailorResume } from './commands/resume.js';
 
 const program = new Command();
@@ -107,6 +108,27 @@ program
       });
     } catch (err) {
       logger.error(`Apply failed: ${err instanceof Error ? err.message : err}`);
+      process.exit(1);
+    }
+  });
+
+program
+  .command('manual-apply')
+  .description('Open external-redirect jobs (company site apply) in browser for manual application')
+  .option('--min-score <n>', 'Minimum match score (default: 70)', parseInt)
+  .option('--max <n>', 'Maximum jobs to process', parseInt)
+  .option('--no-open', 'Export only, do not open in browser')
+  .option('--no-export', 'Open in browser only, do not export to file')
+  .action(async (opts) => {
+    try {
+      await manualApply({
+        minScore: opts.minScore,
+        max: opts.max,
+        open: opts.open,
+        export: opts.export,
+      });
+    } catch (err) {
+      logger.error(`Manual apply failed: ${err instanceof Error ? err.message : err}`);
       process.exit(1);
     }
   });

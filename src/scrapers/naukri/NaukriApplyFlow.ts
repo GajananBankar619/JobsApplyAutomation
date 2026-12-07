@@ -46,7 +46,7 @@ export class NaukriApplyFlow {
       // Wait for SPA to render
       for (let tick = 0; tick < 10; tick++) {
         await delay(1500);
-        const bodyLen = await this.page.locator('body').evaluate(el => el.innerText.length);
+        const bodyLen = await this.page.locator('body').evaluate(el => (el as HTMLElement).innerText?.length ?? 0);
         if (bodyLen > 500) break;
       }
       await delay(500 + Math.random() * 1000);
@@ -105,7 +105,7 @@ export class NaukriApplyFlow {
   private async checkAlreadyApplied(): Promise<boolean> {
     try {
       const already = await this.page.locator('body').evaluate(el =>
-        el.innerText.includes('Already Applied') || el.querySelector('[class*="already"]') !== null
+        (el as HTMLElement).innerText?.includes('Already Applied') || el.querySelector('[class*="already"]') !== null
       );
       return already;
     } catch {
