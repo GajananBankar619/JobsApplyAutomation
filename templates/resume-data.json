@@ -1,0 +1,125 @@
+{
+  "header": {
+    "name": "Gajanan Bankar",
+    "phone": "+91-8605520825",
+    "email": "gajananbankar1999@gmail.com",
+    "linkedin": "linkedin.com/in/gajanan-bankar-219237179"
+  },
+  "summary": "Automation Test Engineer with 6+ years of experience building and maintaining Playwright-based test frameworks in TypeScript for large-scale enterprise applications. Specialize in cross-browser UI automation, API test suites (REST Assured, Postman), and CI/CD pipeline integration with Jenkins. Track record of reducing regression cycles, improving release confidence, and mentoring teams on modern automation practices in Agile environments.",
+  "skills": [
+    { "category": "Automation Tools", "items": "Playwright, Selenium WebDriver, REST Assured" },
+    { "category": "Testing Types", "items": "Test Automation, Regression Testing, Cross-Browser Testing, End-to-End Testing, Functional Testing, API Testing, Smoke Testing" },
+    { "category": "Testing Frameworks", "items": "Hybrid, TestNG, BDD (Cucumber), Page Object Model (POM)" },
+    { "category": "Programming Languages", "items": "TypeScript, JavaScript, Java" },
+    { "category": "API Testing", "items": "Postman, REST Assured" },
+    { "category": "CI/CD & DevOps", "items": "Jenkins, Git, GitHub, Maven" },
+    { "category": "Project Management", "items": "Jira, Azure DevOps, Agile, Scrum" }
+  ],
+  "certifications": ["Claude Certified Architect - Foundations"],
+  "experience": [
+    {
+      "company": "Perficient",
+      "location": "Nagpur, India",
+      "title": "Test Automation Engineer",
+      "dateRange": "Sep 2020 – Present",
+      "bullets": [
+        {
+          "text": "Designed and implemented Playwright frameworks with TypeScript, achieving 75% regression automation coverage across multiple enterprise projects.",
+          "relatedSkills": ["playwright", "typescript", "test-automation", "regression-testing"],
+          "priority": 1
+        },
+        {
+          "text": "Automated end-to-end UI test cases with Playwright, reducing execution time by 30% and improving cross-browser reliability.",
+          "relatedSkills": ["playwright", "e2e-testing", "cross-browser-testing"],
+          "priority": 2
+        },
+        {
+          "text": "Used GitHub Copilot for script scaffolding and boilerplate generation, reducing framework setup time by 25%.",
+          "relatedSkills": ["github", "test-automation"],
+          "priority": 5
+        },
+        {
+          "text": "Built self-healing locator strategies using dynamic selector fallbacks, reducing test maintenance overhead after UI changes.",
+          "relatedSkills": ["test-automation", "playwright", "selenium"],
+          "priority": 3
+        },
+        {
+          "text": "Developed API test suites using REST Assured and Postman, ensuring robust backend validation across services.",
+          "relatedSkills": ["rest-assured", "postman", "api-testing"],
+          "priority": 2
+        },
+        {
+          "text": "Mentored 3+ team members on Playwright adoption and modern testing patterns, expanding automation adoption across the team.",
+          "relatedSkills": ["playwright", "mentoring", "test-automation"],
+          "priority": 4
+        },
+        {
+          "text": "Accelerated automation script creation by 25% using GitHub Copilot for code scaffolding and optimizations.",
+          "relatedSkills": ["test-automation", "github"],
+          "priority": 6
+        }
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "name": "Cat Rentals",
+      "dateRange": "Jan 2024 – Present",
+      "bullets": [
+        {
+          "text": "Led cross-browser test automation for a heavy-equipment rental platform, covering checkout, inventory, and scheduling workflows.",
+          "relatedSkills": ["cross-browser-testing", "test-automation", "playwright"],
+          "priority": 1
+        },
+        {
+          "text": "Designed API test suites with Postman and REST Assured, validating backend pricing and availability services.",
+          "relatedSkills": ["postman", "rest-assured", "api-testing"],
+          "priority": 2
+        },
+        {
+          "text": "Integrated parallel Playwright execution into Jenkins, reducing CI pipeline feedback time by 40%.",
+          "relatedSkills": ["playwright", "jenkins", "ci-cd"],
+          "priority": 1
+        }
+      ]
+    },
+    {
+      "name": "Ascension",
+      "dateRange": "Dec 2020 – Dec 2023",
+      "bullets": [
+        {
+          "text": "Developed and maintained Selenium + Playwright hybrid frameworks for UI and regression testing across healthcare modules.",
+          "relatedSkills": ["selenium", "playwright", "regression-testing", "functional-testing"],
+          "priority": 1
+        },
+        {
+          "text": "Built regression risk analysis tooling to flag high-change modules for priority testing before releases.",
+          "relatedSkills": ["test-automation", "regression-testing"],
+          "priority": 2
+        },
+        {
+          "text": "Covered 15+ functional modules including patient intake, scheduling, and billing, ensuring stability through major release cycles.",
+          "relatedSkills": ["functional-testing", "regression-testing"],
+          "priority": 3
+        },
+        {
+          "text": "Achieved a 90% drop in post-release bugs by combining targeted regression automation with risk-based test prioritization.",
+          "relatedSkills": ["test-automation", "regression-testing"],
+          "priority": 1
+        }
+      ]
+    }
+  ],
+  "education": [
+    {
+      "degree": "Bachelor of Engineering in Information Technology",
+      "institution": "RTMNU University, Nagpur",
+      "dateRange": "2017 – 2020"
+    },
+    {
+      "degree": "Diploma in Information Technology",
+      "institution": "MSBTE",
+      "dateRange": "2014 – 2017"
+    }
+  ]
+}

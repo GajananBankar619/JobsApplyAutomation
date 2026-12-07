@@ -7,6 +7,8 @@ import { scrapeNaukri } from './commands/scrape.js';
 import { matchJobs } from './commands/match.js';
 import { trackList, trackStats, trackUpdate, trackExport } from './commands/track.js';
 import { authLogin, authStatus } from './commands/auth.js';
+import { applyToJobs } from './commands/apply.js';
+import { tailorResume } from './commands/resume.js';
 
 const program = new Command();
 
@@ -79,6 +81,48 @@ program
       });
     } catch (err) {
       logger.error(`Match failed: ${err instanceof Error ? err.message : err}`);
+      process.exit(1);
+    }
+  });
+
+program
+  .command('apply')
+  .description('Auto-apply to matched Naukri jobs')
+  .option('--dry-run', 'Preview applications without submitting')
+  .option('--max <n>', 'Maximum applications per session', parseInt)
+  .option('--job-id <id>', 'Apply to a specific job by its Naukri ID')
+  .option('--min-score <n>', 'Minimum match score to apply', parseInt)
+  .option('--tailor-resume', 'Generate tailored resume per job')
+  .action(async (opts) => {
+    try {
+      await applyToJobs({
+        dryRun: opts.dryRun,
+        max: opts.max,
+        jobId: opts.jobId,
+        minScore: opts.minScore,
+        tailorResume: opts.tailorResume,
+      });
+    } catch (err) {
+      logger.error(`Apply failed: ${err instanceof Error ? err.message : err}`);
+      process.exit(1);
+    }
+  });
+
+program
+  .command('resume')
+  .description('Generate a tailored resume for a specific job')
+  .option('--job-id <id>', 'Tailor for a specific job by its ID')
+  .option('--all-matched', 'Tailor for all matched jobs')
+  .option('--preview', 'Preview bullet reordering without generating PDF')
+  .action(async (opts) => {
+    try {
+      await tailorResume({
+        jobId: opts.jobId,
+        allMatched: opts.allMatched,
+        preview: opts.preview,
+      });
+    } catch (err) {
+      logger.error(`Resume tailoring failed: ${err instanceof Error ? err.message : err}`);
       process.exit(1);
     }
   });

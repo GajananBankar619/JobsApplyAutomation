@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{header.name}} Resume</title>
+<style>
+  body {
+    background: #FFFFFF;
+    color: #1a1a1a;
+    font-family: 'Inter', Arial, Helvetica, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    margin: 0;
+    padding: 1.5rem;
+  }
+
+  .page {
+    max-width: 700px;
+    margin: 0 auto;
+  }
+
+  .name {
+    font-size: 1.75rem;
+    font-weight: 700;
+    text-align: center;
+    margin: 0 0 0.25rem;
+  }
+
+  .contact {
+    text-align: center;
+    font-size: 0.85rem;
+    color: #555555;
+    margin: 0 0 1.25rem;
+    word-break: break-word;
+  }
+
+  h2 {
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #1a1a1a;
+    margin: 1.25rem 0 0.4rem;
+    padding-bottom: 0.3rem;
+    border-bottom: 1.5px solid #cccccc;
+  }
+
+  .role-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-bottom: 0.1rem;
+  }
+
+  .bold { font-weight: 600; }
+  .italic { font-style: italic; }
+  .muted { color: #555555; font-size: 0.85rem; }
+
+  p {
+    margin: 0 0 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.55;
+  }
+
+  ul {
+    margin: 0.2rem 0 0.75rem;
+    padding-left: 1.25rem;
+    font-size: 0.875rem;
+    line-height: 1.55;
+  }
+
+  li { margin-bottom: 0.3rem; }
+
+  .skill-row {
+    font-size: 0.875rem;
+    margin-bottom: 0.2rem;
+  }
+
+  .skill-row strong {
+    font-weight: 600;
+  }
+
+  .entry {
+    margin-bottom: 0.35rem;
+    font-size: 0.875rem;
+  }
+
+  @page {
+    size: A4;
+    margin: 15mm;
+  }
+
+  @media print {
+    body { padding: 0; font-size: 11pt; }
+    .page { max-width: none; }
+    h2 { break-after: avoid; }
+    .role-line { break-inside: avoid; }
+    ul { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="name">{{header.name}}</div>
+  <div class="contact">{{header.phone}} | {{header.email}} | {{header.linkedin}}</div>
+
+  <h2>Professional Summary</h2>
+  <p>{{summary}}</p>
+
+  <h2>Skills</h2>
+  {{#each skills}}
+  <div class="skill-row"><strong>{{this.category}}:</strong> {{this.items}}</div>
+  {{/each}}
+
+  <h2>Certifications</h2>
+  {{#each certifications}}
+  <div class="entry"><strong>{{this}}</strong></div>
+  {{/each}}
+
+  <h2>Experience</h2>
+  {{#each experience}}
+  <div class="role-line">
+    <span class="bold">{{this.company}}</span>
+    <span class="muted">{{this.location}}</span>
+  </div>
+  <div class="role-line">
+    <span class="italic">{{this.title}}</span>
+    <span class="muted">{{this.dateRange}}</span>
+  </div>
+  <ul>
+    {{#each this.rankedBullets}}
+    <li>{{{this.highlightedText}}}</li>
+    {{/each}}
+  </ul>
+  {{/each}}
+
+  <h2>Projects</h2>
+  {{#each projects}}
+  <div class="role-line">
+    <span class="bold">{{this.name}}</span>
+    <span class="muted">{{this.dateRange}}</span>
+  </div>
+  <ul>
+    {{#each this.rankedBullets}}
+    <li>{{{this.highlightedText}}}</li>
+    {{/each}}
+  </ul>
+  {{/each}}
+
+  <h2>Education</h2>
+  {{#each education}}
+  <div class="role-line">
+    <span><strong>{{this.degree}}</strong> &mdash; {{this.institution}}</span>
+    <span class="muted">{{this.dateRange}}</span>
+  </div>
+  {{/each}}
+
+</div>
+</body>
+</html>

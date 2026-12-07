@@ -5,18 +5,8 @@ import { loadConfig } from '../config/configLoader.js';
 import { logger } from '../utils/logger.js';
 import { browserManager } from '../browser/browserManager.js';
 import { SessionManager } from '../browser/sessionManager.js';
+import { NaukriLoginPage } from '../scrapers/naukri/NaukriLoginPage.js';
 import { resolveFromRoot } from '../utils/fileHelpers.js';
-import { createInterface } from 'node:readline';
-
-async function waitForEnter(prompt: string): Promise<void> {
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  return new Promise(resolve => {
-    rl.question(prompt, () => {
-      rl.close();
-      resolve();
-    });
-  });
-}
 
 export async function authLogin(): Promise<void> {
   const config = await loadConfig();
@@ -29,12 +19,16 @@ export async function authLogin(): Promise<void> {
   try {
     const context = await browserManager.launch({ headless: false });
     const page = await browserManager.newPage();
+    const loginPage = new NaukriLoginPage(page);
 
-    await page.goto('https://www.naukri.com/nlogin/login', {
-      waitUntil: 'domcontentloaded',
-    });
+    await loginPage.navigate();
 
-    await waitForEnter('\nPress Enter after you have logged in successfully... ');
+    const loggedIn = await loginPage.waitForManualLogin(300_000);
+
+    if (!loggedIn) {
+      logger.error('Login timed out. Please try again.');
+      return;
+    }
 
     const savedPath = await sessionManager.saveNaukriSession(context);
     logger.success(`Session saved to ${savedPath}`);
@@ -59,7 +53,6 @@ export async function authStatus(): Promise<void> {
 
   try {
     const sessionPath = sessionManager.getSessionPath('naukri');
-    await browserManager.launch({ headless: true, sessionPath });
     const context = await browserManager.launch({ headless: true, sessionPath });
 
     const isValid = await sessionManager.isSessionValid(context);
