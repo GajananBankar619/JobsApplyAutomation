@@ -36,17 +36,18 @@ export const NAUKRI_SELECTORS = {
   },
 
   apply: {
-    easyApplyButton: 'button#apply-button, button.apply-button, button[class*="apply"]',
+    directApplyButton: 'button#apply-button',
+    companySiteButton: 'button#company-site-button, button.company-site-button',
     uploadResumeInput: 'input[type="file"], input[name="resume"]',
     submitButton: 'button[type="submit"], button.submit-btn, button[class*="submit"]',
-    chatbotModal: 'div.chatbot_Modal, div.apply-modal, div.styles_apply-modal, div[class*="chatbot"]',
+    chatbotModal: 'div.chatbot_Modal, div.apply-modal, div[class*="chatbot"], div[class*="apply-modal"]',
     questionnaireForm: 'form.chatbot_form, form[class*="chatbot"], div.chatbot-body form',
     textInput: 'input[type="text"]:not([readonly]), textarea:not([readonly])',
     radioOption: 'input[type="radio"]',
     dropdownSelect: 'select',
-    nextButton: 'button.chatbot_nextBtn, button[class*="next"], button:has-text("Next"), button:has-text("Continue")',
-    successMessage: 'div.applied-msg, div.success, div[class*="success"], span:has-text("applied successfully")',
-    alreadyApplied: 'span.already-applied, div.applied, span:has-text("Already Applied"), div[class*="already"]',
+    nextButton: 'button.chatbot_nextBtn, button[class*="next"]',
+    successMessage: 'div.applied-msg, div[class*="success"]',
+    alreadyApplied: 'div[class*="already"]',
   },
 
   login: {

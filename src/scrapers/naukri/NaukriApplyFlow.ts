@@ -42,7 +42,14 @@ export class NaukriApplyFlow {
       logger.info(`Navigating to job ${jobId}...`);
       await this.page.goto(jobUrl, { waitUntil: 'domcontentloaded', timeout: 30_000 });
       this.originalHost = new URL(jobUrl).hostname;
-      await delay(1500 + Math.random() * 1500);
+
+      // Wait for SPA to render
+      for (let tick = 0; tick < 10; tick++) {
+        await delay(1500);
+        const bodyLen = await this.page.locator('body').evaluate(el => el.innerText.length);
+        if (bodyLen > 500) break;
+      }
+      await delay(500 + Math.random() * 1000);
 
       const alreadyApplied = await this.checkAlreadyApplied();
       if (alreadyApplied) {
@@ -97,21 +104,29 @@ export class NaukriApplyFlow {
 
   private async checkAlreadyApplied(): Promise<boolean> {
     try {
-      const el = await this.page.$(NAUKRI_SELECTORS.apply.alreadyApplied);
-      return el !== null;
+      const already = await this.page.locator('body').evaluate(el =>
+        el.innerText.includes('Already Applied') || el.querySelector('[class*="already"]') !== null
+      );
+      return already;
     } catch {
       return false;
     }
   }
 
   private async findApplyButton(): Promise<ElementHandle | null> {
-    const selectors = NAUKRI_SELECTORS.apply.easyApplyButton.split(', ');
-    for (const sel of selectors) {
-      try {
-        const btn = await this.page.$(sel);
-        if (btn && await btn.isVisible()) return btn;
-      } catch { /* try next */ }
+    // Check for external company-site button first
+    const companyBtn = await this.page.$(NAUKRI_SELECTORS.apply.companySiteButton);
+    if (companyBtn && await companyBtn.isVisible().catch(() => false)) {
+      logger.debug('Found company-site apply button — this is an external redirect.');
+      return null;
     }
+
+    // Look for direct apply button
+    const directBtn = await this.page.$(NAUKRI_SELECTORS.apply.directApplyButton);
+    if (directBtn && await directBtn.isVisible().catch(() => false)) {
+      return directBtn;
+    }
+
     return null;
   }
 

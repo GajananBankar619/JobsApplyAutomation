@@ -89,6 +89,7 @@ program
   .command('apply')
   .description('Auto-apply to matched Naukri jobs')
   .option('--dry-run', 'Preview applications without submitting')
+  .option('--live', 'Actually submit applications (overrides dry-run default)')
   .option('--max <n>', 'Maximum applications per session', parseInt)
   .option('--job-id <id>', 'Apply to a specific job by its Naukri ID')
   .option('--min-score <n>', 'Minimum match score to apply', parseInt)
@@ -96,7 +97,7 @@ program
   .action(async (opts) => {
     try {
       await applyToJobs({
-        dryRun: opts.dryRun,
+        dryRun: opts.live ? false : opts.dryRun,
         max: opts.max,
         jobId: opts.jobId,
         minScore: opts.minScore,
