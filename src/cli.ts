@@ -9,6 +9,7 @@ import { trackList, trackStats, trackUpdate, trackExport } from './commands/trac
 import { authLogin, authStatus } from './commands/auth.js';
 import { applyToJobs } from './commands/apply.js';
 import { manualApply } from './commands/manual-apply.js';
+import { emailApply } from './commands/email-apply.js';
 import { tailorResume } from './commands/resume.js';
 
 const program = new Command();
@@ -129,6 +130,23 @@ program
       });
     } catch (err) {
       logger.error(`Manual apply failed: ${err instanceof Error ? err.message : err}`);
+      process.exit(1);
+    }
+  });
+
+program
+  .command('email-apply')
+  .description('Find jobs with email addresses in descriptions and export with draft emails')
+  .option('--min-score <n>', 'Minimum match score (default: 70)', parseInt)
+  .option('--max <n>', 'Maximum jobs to scan', parseInt)
+  .action(async (opts) => {
+    try {
+      await emailApply({
+        minScore: opts.minScore,
+        max: opts.max,
+      });
+    } catch (err) {
+      logger.error(`Email apply failed: ${err instanceof Error ? err.message : err}`);
       process.exit(1);
     }
   });
