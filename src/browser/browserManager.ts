@@ -21,6 +21,7 @@ export class BrowserManager {
 
     this.browser = await chromium.launch({
       headless: options.headless,
+      channel: 'chrome',
       args: [
         '--disable-blink-features=AutomationControlled',
         '--disable-infobars',

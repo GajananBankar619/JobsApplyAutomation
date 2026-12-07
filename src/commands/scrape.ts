@@ -38,14 +38,12 @@ export async function scrapeNaukri(options: ScrapeOptions): Promise<void> {
     const page = await browserManager.newPage();
     const searchPage = new NaukriSearchPage(page);
 
-    await searchPage.navigate();
-    await searchPage.searchJobs({
+    await searchPage.searchByUrl({
       keywords: options.keywords,
       location: options.location,
       experienceMin: options.expMin,
       experienceMax: options.expMax,
     });
-    await searchPage.waitForResults();
 
     const listPage = new NaukriJobListPage(page);
     const jobs = await listPage.scrapeAllPages(maxPages);

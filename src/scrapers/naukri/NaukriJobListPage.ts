@@ -46,45 +46,33 @@ export class NaukriJobListPage {
   async extractJobs(): Promise<ScrapedJob[]> {
     const sel = NAUKRI_SELECTORS.listing;
 
-    const jobs = await this.page.evaluate((selectors) => {
-      const cards = document.querySelectorAll(selectors.jobCards);
-      const results: Array<{
-        title: string; company: string; location: string; experience: string;
-        salary: string; postedDate: string; description: string; url: string;
-        keySkills: string[];
-      }> = [];
-
-      for (const card of cards) {
-        const linkEl = card.querySelector(selectors.jobLink) as HTMLAnchorElement | null;
-        const url = linkEl?.href ?? '';
-        if (!url) continue;
-
-        const getText = (sel: string) => {
-          const el = card.querySelector(sel);
-          return el?.textContent?.trim() ?? '';
-        };
-
-        const skillEls = card.querySelectorAll(selectors.keySkills);
-        const keySkills: string[] = [];
-        for (const el of skillEls) {
-          const text = el.textContent?.trim();
-          if (text) keySkills.push(text);
+    const extractScript = `
+      (s) => {
+        const cards = document.querySelectorAll(s.jobCards);
+        const results = [];
+        for (const card of cards) {
+          const linkEl = card.querySelector(s.jobLink);
+          const url = linkEl ? linkEl.href : '';
+          if (!url) continue;
+          const gt = (key) => { const el = card.querySelector(s[key]); return el ? el.textContent.trim() : ''; };
+          const skillEls = card.querySelectorAll(s.keySkills);
+          const keySkills = [];
+          for (const el of skillEls) { const t = el.textContent ? el.textContent.trim() : ''; if (t) keySkills.push(t); }
+          results.push({
+            title: gt('jobTitle'), company: gt('companyName'), location: gt('location'),
+            experience: gt('experience'), salary: gt('salary'), postedDate: gt('postedDate'),
+            description: gt('jobDescription'), url, keySkills,
+          });
         }
-
-        results.push({
-          title: getText(selectors.jobTitle),
-          company: getText(selectors.companyName),
-          location: getText(selectors.location),
-          experience: getText(selectors.experience),
-          salary: getText(selectors.salary),
-          postedDate: getText(selectors.postedDate),
-          description: getText(selectors.jobDescription),
-          url,
-          keySkills,
-        });
+        return results;
       }
-      return results;
-    }, {
+    `;
+
+    const jobs: Array<{
+      title: string; company: string; location: string; experience: string;
+      salary: string; postedDate: string; description: string; url: string;
+      keySkills: string[];
+    }> = await this.page.evaluate(eval(extractScript), {
       jobCards: sel.jobCards,
       jobTitle: sel.jobTitle,
       companyName: sel.companyName,
@@ -118,8 +106,14 @@ export class NaukriJobListPage {
       await randomDelay(500, 300);
       await nextBtn.click();
       await this.page.waitForLoadState('domcontentloaded', { timeout: 15000 });
-      await this.page.waitForSelector(NAUKRI_SELECTORS.listing.jobCards, { timeout: 15000 }).catch(() => null);
-      await randomDelay(2000, 1000);
+      // Wait for SPA to render new job cards
+      const cardSel = NAUKRI_SELECTORS.listing.jobCards;
+      for (let tick = 0; tick < 10; tick++) {
+        await randomDelay(2000, 500);
+        const count = await this.page.locator(cardSel).count();
+        if (count > 0) break;
+      }
+      await randomDelay(1000, 500);
     }
   }
 

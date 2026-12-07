@@ -98,7 +98,15 @@ export class NaukriSearchPage {
     }
 
     await this.page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await this.page.waitForSelector(NAUKRI_SELECTORS.listing.jobCards, { timeout: 15000 }).catch(() => null);
-    await randomDelay(1500, 1000);
+
+    // Naukri SPA needs time to render job cards after DOM loads
+    const cardSelector = NAUKRI_SELECTORS.listing.jobCards;
+    for (let tick = 0; tick < 15; tick++) {
+      await randomDelay(2000, 500);
+      const count = await this.page.locator(cardSelector).count();
+      if (count > 0) break;
+    }
+
+    await randomDelay(1000, 500);
   }
 }
