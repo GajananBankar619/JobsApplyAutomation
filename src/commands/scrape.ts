@@ -8,6 +8,8 @@ import { NaukriSearchPage } from '../scrapers/naukri/NaukriSearchPage.js';
 import { NaukriJobListPage } from '../scrapers/naukri/NaukriJobListPage.js';
 import { IndeedSearchPage } from '../scrapers/indeed/IndeedSearchPage.js';
 import { IndeedJobListPage } from '../scrapers/indeed/IndeedJobListPage.js';
+import { LinkedInSearchPage } from '../scrapers/linkedin/LinkedInSearchPage.js';
+import { LinkedInJobListPage } from '../scrapers/linkedin/LinkedInJobListPage.js';
 import { ApplicationStore } from '../tracker/store.js';
 import { ApplicationStatus } from '../tracker/types.js';
 import { resolveFromRoot } from '../utils/fileHelpers.js';
@@ -146,6 +148,49 @@ export async function scrapeIndeed(options: ScrapeOptions): Promise<void> {
 
     await store.save();
 
+    logger.success(`Found ${jobs.length} jobs across ${maxPages} page(s). ${newCount} new, ${dupeCount} duplicates.`);
+  } finally {
+    await browserManager.close();
+  }
+}
+
+export async function scrapeLinkedIn(options: ScrapeOptions): Promise<void> {
+  const config = await loadConfig();
+  const maxPages = options.pages ?? 2;
+  const recentLabel = options.recent ? ' (last 24 hours)' : '';
+  logger.info(`Searching LinkedIn for: "${options.keywords}"${options.location ? ` in ${options.location}` : ''}${recentLabel}`);
+
+  const store = new ApplicationStore(resolveFromRoot(config.paths.applicationsDb));
+  await store.load();
+
+  try {
+    await browserManager.launch({ headless: config.scraping.headless });
+    const page = await browserManager.newPage();
+    const searchPage = new LinkedInSearchPage(page);
+    await searchPage.searchByUrl({
+      keywords: options.keywords,
+      location: options.location ?? 'India',
+      jobAge: options.recent ? 86400 : undefined,
+    });
+
+    const listPage = new LinkedInJobListPage(page);
+    const jobs = await listPage.scrapeAllPages(maxPages);
+    let newCount = 0;
+    let dupeCount = 0;
+
+    for (const job of jobs) {
+      if (await store.exists(job.linkedinJobId)) { dupeCount++; continue; }
+      await store.add({
+        jobId: job.linkedinJobId, source: 'linkedin', url: job.url,
+        title: job.title, company: job.company, location: job.location,
+        salary: '', experience: '', description: '',
+        status: ApplicationStatus.SCRAPED, matchScore: 0,
+        matchedSkills: [], missingSkills: [], notes: '',
+      });
+      newCount++;
+    }
+
+    await store.save();
     logger.success(`Found ${jobs.length} jobs across ${maxPages} page(s). ${newCount} new, ${dupeCount} duplicates.`);
   } finally {
     await browserManager.close();

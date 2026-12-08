@@ -3,7 +3,8 @@
 
 import { loadConfig } from '../config/configLoader.js';
 import { logger } from '../utils/logger.js';
-import { scrapeNaukri, scrapeIndeed } from './scrape.js';
+import { scrapeNaukri, scrapeIndeed, scrapeLinkedIn } from './scrape.js';
+import { linkedinApply } from './linkedin-apply.js';
 import { matchJobs } from './match.js';
 import { applyToJobs } from './apply.js';
 import { manualApply } from './manual-apply.js';
@@ -16,6 +17,7 @@ export interface DailyOptions {
   maxApply?: number;
   skipManual?: boolean;
   skipEmail?: boolean;
+  skipLinkedin?: boolean;
   dryRun?: boolean;
 }
 
@@ -32,6 +34,13 @@ const DEFAULT_NAUKRI_SEARCHES = [
   { keywords: 'API tester postman REST Assured', location: undefined },
   // General SDET
   { keywords: 'SDET automation engineer', location: undefined },
+];
+
+const DEFAULT_LINKEDIN_SEARCHES = [
+  { keywords: 'playwright test automation', location: 'India' },
+  { keywords: 'SDET playwright typescript', location: 'India' },
+  { keywords: 'selenium java automation engineer', location: 'India' },
+  { keywords: 'API automation REST Assured', location: 'India' },
 ];
 
 const DEFAULT_INDEED_SEARCHES = [
@@ -93,8 +102,26 @@ export async function runDaily(options: DailyOptions): Promise<void> {
     }
   }
 
+  // Step 1c: Scrape LinkedIn
+  if (!options.skipLinkedin) {
+    logger.info('\n--- LinkedIn ---');
+    const liSearches = DEFAULT_LINKEDIN_SEARCHES;
+    for (const search of liSearches) {
+      try {
+        await scrapeLinkedIn({
+          keywords: search.keywords,
+          location: search.location,
+          pages: 2,
+          recent: true,
+        });
+      } catch (err) {
+        logger.warn(`LinkedIn "${search.keywords}" failed: ${err instanceof Error ? err.message : err}`);
+      }
+    }
+  }
+
   // Step 2: Match and score
-  logger.info('\n[STEP 2/5] Scoring jobs against your profile...\n');
+  logger.info('\n[STEP 2/7] Scoring jobs against your profile...\n');
   try {
     await matchJobs({ minScore, dryRun: false });
   } catch (err) {
@@ -135,6 +162,18 @@ export async function runDaily(options: DailyOptions): Promise<void> {
     }
   } else {
     logger.info('\n[STEP 5/5] Skipped email apply.\n');
+  }
+
+  // Step 6: LinkedIn apply (try auto, report failures)
+  if (!options.skipLinkedin) {
+    logger.info('\n[STEP 6/7] LinkedIn apply — trying Easy Apply, reporting rest...\n');
+    try {
+      await linkedinApply({ minScore: 50, max: 15, dryRun });
+    } catch (err) {
+      logger.warn(`LinkedIn apply failed: ${err instanceof Error ? err.message : err}`);
+    }
+  } else {
+    logger.info('\n[STEP 6/7] Skipped LinkedIn apply.\n');
   }
 
   logger.success('\n=== DAILY PIPELINE COMPLETE ===');

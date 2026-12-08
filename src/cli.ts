@@ -3,7 +3,8 @@
 
 import { Command } from 'commander';
 import { logger } from './utils/logger.js';
-import { scrapeNaukri, scrapeIndeed } from './commands/scrape.js';
+import { scrapeNaukri, scrapeIndeed, scrapeLinkedIn } from './commands/scrape.js';
+import { linkedinApply } from './commands/linkedin-apply.js';
 import { matchJobs } from './commands/match.js';
 import { trackList, trackStats, trackUpdate, trackExport } from './commands/track.js';
 import { authLogin, authStatus } from './commands/auth.js';
@@ -90,6 +91,46 @@ scrape
       });
     } catch (err) {
       logger.error(`Indeed scrape failed: ${err instanceof Error ? err.message : err}`);
+      process.exit(1);
+    }
+  });
+
+scrape
+  .command('linkedin')
+  .description('Scrape LinkedIn job listings')
+  .requiredOption('-k, --keywords <keywords>', 'Search keywords')
+  .option('-l, --location <location>', 'Location filter (default: India)')
+  .option('--pages <n>', 'Maximum pages to scrape', parseInt)
+  .option('--recent', 'Only jobs posted in the last 24 hours')
+  .action(async (opts) => {
+    try {
+      await scrapeLinkedIn({
+        keywords: opts.keywords,
+        location: opts.location,
+        pages: opts.pages,
+        recent: opts.recent,
+      });
+    } catch (err) {
+      logger.error(`LinkedIn scrape failed: ${err instanceof Error ? err.message : err}`);
+      process.exit(1);
+    }
+  });
+
+program
+  .command('linkedin-apply')
+  .description('Apply to LinkedIn jobs — auto-apply where possible, report rest')
+  .option('--min-score <n>', 'Minimum match score (default: 50)', parseInt)
+  .option('--max <n>', 'Maximum jobs to process', parseInt)
+  .option('--dry-run', 'Preview without applying')
+  .action(async (opts) => {
+    try {
+      await linkedinApply({
+        minScore: opts.minScore,
+        max: opts.max,
+        dryRun: opts.dryRun,
+      });
+    } catch (err) {
+      logger.error(`LinkedIn apply failed: ${err instanceof Error ? err.message : err}`);
       process.exit(1);
     }
   });
