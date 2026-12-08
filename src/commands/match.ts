@@ -56,7 +56,8 @@ export async function matchJobs(options: MatchOptions): Promise<void> {
   let shownCount = 0;
 
   for (const record of scraped) {
-    const result = scorer.score(record.description);
+    const textToScore = [record.title, record.description, record.matchedSkills.join(' ')].filter(Boolean).join(' ');
+    const result = scorer.score(textToScore);
 
     if (result.overallScore >= minScoreToShow) {
       const scoreColor = result.overallScore >= 70 ? chalk.green

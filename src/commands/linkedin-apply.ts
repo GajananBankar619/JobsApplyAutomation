@@ -50,9 +50,14 @@ export async function linkedinApply(options: LinkedInApplyOptions): Promise<void
   const sessionsDir = resolveFromRoot(config.paths.sessionsDir);
   const sessionManager = new SessionManager(sessionsDir);
   const sessionPath = sessionManager.getSessionPath('linkedin');
-  const sessionData = await sessionManager.loadNaukriSession();
+  const sessionExists = await sessionManager.sessionFileExists('linkedin');
 
-  await browserManager.launch({ headless: false, sessionPath: sessionData ? sessionPath : undefined });
+  if (!sessionExists) {
+    logger.error('No LinkedIn session found. Run "auth login --site linkedin" first.');
+    return;
+  }
+
+  await browserManager.launch({ headless: false, sessionPath });
   const page = await browserManager.newPage();
   const resumePath = resolveFromRoot(config.resume.basePdfPath);
   const applyFlow = new LinkedInApplyFlow(page, resumePath);
