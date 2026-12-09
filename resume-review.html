@@ -1,0 +1,221 @@
+<title>Gajanan Bankar Resume</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+
+<style>
+  /* ATS-friendly single-column resume — no grids, no multi-column, standard headings */
+  :root {
+    --bg: #FFFFFF;
+    --fg: #1a1a1a;
+    --fg-muted: #555555;
+    --accent: #1a1a1a;
+    --border: #cccccc;
+    --font: 'Inter', Arial, Helvetica, sans-serif;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111111;
+      --fg: #e8e8e8;
+      --fg-muted: #aaaaaa;
+      --accent: #e8e8e8;
+      --border: #444444;
+      color-scheme: dark;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --bg: #111111;
+    --fg: #e8e8e8;
+    --fg-muted: #aaaaaa;
+    --accent: #e8e8e8;
+    --border: #444444;
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.5;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 1.5rem;
+  }
+
+  .page {
+    max-width: 700px;
+    margin: 0 auto;
+  }
+
+  /* Header */
+  .name {
+    font-size: 1.75rem;
+    font-weight: 700;
+    text-align: center;
+    margin: 0 0 0.25rem;
+  }
+
+  .contact {
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--fg-muted);
+    margin: 0 0 1.25rem;
+    word-break: break-word;
+  }
+
+  /* Section headings — standard, parseable */
+  h2 {
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    margin: 1.25rem 0 0.4rem;
+    padding-bottom: 0.3rem;
+    border-bottom: 1.5px solid var(--border);
+  }
+
+  /* Role lines */
+  .role-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-bottom: 0.1rem;
+  }
+
+  .bold { font-weight: 600; }
+  .italic { font-style: italic; }
+  .muted { color: var(--fg-muted); font-size: 0.85rem; }
+
+  /* Body text */
+  p {
+    margin: 0 0 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.55;
+  }
+
+  ul {
+    margin: 0.2rem 0 0.75rem;
+    padding-left: 1.25rem;
+    font-size: 0.875rem;
+    line-height: 1.55;
+  }
+
+  li { margin-bottom: 0.3rem; }
+
+  /* Skills — simple label: value lines for ATS parsing */
+  .skill-row {
+    font-size: 0.875rem;
+    margin-bottom: 0.2rem;
+  }
+
+  .skill-row strong {
+    font-weight: 600;
+  }
+
+  /* Education & Certification entries */
+  .entry {
+    margin-bottom: 0.35rem;
+    font-size: 0.875rem;
+  }
+
+  @page {
+    size: A4;
+    margin: 15mm 15mm 15mm 15mm;
+  }
+
+  @media print {
+    body { padding: 0; font-size: 11pt; background: white; color: black; }
+    .page { max-width: none; }
+    h2 { break-after: avoid; }
+    .role-line { break-inside: avoid; }
+    ul { break-inside: avoid; }
+  }
+</style>
+
+<div class="page">
+
+  <div class="name">Gajanan Bankar</div>
+  <div class="contact">+91-8605520825 | gajananbankar1999@gmail.com | linkedin.com/in/gajanan-bankar-219237179</div>
+
+  <!-- PROFESSIONAL SUMMARY -->
+  <h2>Professional Summary</h2>
+  <p>Automation Test Engineer with 6+ years of experience building and maintaining Playwright-based test frameworks in TypeScript for large-scale enterprise applications. Specialize in cross-browser UI automation, API test suites (REST Assured, Postman), and CI/CD pipeline integration with Jenkins. Track record of reducing regression cycles, improving release confidence, and mentoring teams on modern automation practices in Agile environments.</p>
+
+  <!-- SKILLS -->
+  <h2>Skills</h2>
+  <div class="skill-row"><strong>Automation Tools:</strong> Playwright, Selenium WebDriver, REST Assured</div>
+  <div class="skill-row"><strong>Testing Types:</strong> Test Automation, Regression Testing, Cross-Browser Testing, End-to-End Testing, Functional Testing, API Testing, Smoke Testing</div>
+  <div class="skill-row"><strong>Testing Frameworks:</strong> Hybrid, TestNG, BDD (Cucumber), Page Object Model (POM)</div>
+  <div class="skill-row"><strong>Programming Languages:</strong> TypeScript, JavaScript, Java</div>
+  <div class="skill-row"><strong>API Testing:</strong> Postman, REST Assured</div>
+  <div class="skill-row"><strong>CI/CD &amp; DevOps:</strong> Jenkins, Git, GitHub, Maven</div>
+  <div class="skill-row"><strong>Project Management:</strong> Jira, Azure DevOps, Agile, Scrum</div>
+
+  <!-- CERTIFICATIONS -->
+  <h2>Certifications</h2>
+  <div class="entry"><strong>Claude Certified Architect - Foundations</strong></div>
+
+  <!-- EXPERIENCE -->
+  <h2>Experience</h2>
+
+  <div class="role-line">
+    <span class="bold">Perficient</span>
+    <span class="muted">Nagpur, India</span>
+  </div>
+  <div class="role-line">
+    <span class="italic">Test Automation Engineer</span>
+    <span class="muted">Sep 2020 – Present</span>
+  </div>
+  <ul>
+    <li>Designed and implemented Playwright frameworks with TypeScript, achieving 75% regression automation coverage across multiple enterprise projects.</li>
+    <li>Automated end-to-end UI test cases with Playwright, reducing execution time by 30% and improving cross-browser reliability.</li>
+    <li>Used GitHub Copilot for script scaffolding and boilerplate generation, reducing framework setup time by 25%.</li>
+    <li>Built self-healing locator strategies using dynamic selector fallbacks, reducing test maintenance overhead after UI changes.</li>
+    <li>Developed API test suites using REST Assured and Postman, ensuring robust backend validation across services.</li>
+    <li>Mentored 3+ team members on Playwright adoption and modern testing patterns, expanding automation adoption across the team.</li>
+    <li>Accelerated automation script creation by 25% using GitHub Copilot for code scaffolding and optimizations.</li>
+  </ul>
+
+  <!-- PROJECTS -->
+  <h2>Projects</h2>
+
+  <div class="role-line">
+    <span class="bold">Cat Rentals</span>
+    <span class="muted">Jan 2024 – Present</span>
+  </div>
+  <ul>
+    <li>Led cross-browser test automation for a heavy-equipment rental platform, covering checkout, inventory, and scheduling workflows.</li>
+    <li>Designed API test suites with Postman and REST Assured, validating backend pricing and availability services.</li>
+    <li>Integrated parallel Playwright execution into Jenkins, reducing CI pipeline feedback time by 40%.</li>
+  </ul>
+
+  <div class="role-line">
+    <span class="bold">Ascension</span>
+    <span class="muted">Dec 2020 – Dec 2023</span>
+  </div>
+  <ul>
+    <li>Developed and maintained Selenium + Playwright hybrid frameworks for UI and regression testing across healthcare modules.</li>
+    <li>Built regression risk analysis tooling to flag high-change modules for priority testing before releases.</li>
+    <li>Covered 15+ functional modules including patient intake, scheduling, and billing, ensuring stability through major release cycles.</li>
+    <li>Achieved a 90% drop in post-release bugs by combining targeted regression automation with risk-based test prioritization.</li>
+  </ul>
+
+  <!-- EDUCATION -->
+  <h2>Education</h2>
+  <div class="role-line">
+    <span><strong>Bachelor of Engineering</strong> in Information Technology — RTMNU University, Nagpur</span>
+    <span class="muted">2017 – 2020</span>
+  </div>
+  <div class="role-line" style="margin-top: 0.3rem;">
+    <span><strong>Diploma</strong> in Information Technology — MSBTE</span>
+    <span class="muted">2014 – 2017</span>
+  </div>
+
+
+</div>

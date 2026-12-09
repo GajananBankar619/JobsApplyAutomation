@@ -1,0 +1,18 @@
+EMAIL APPLICATION LOG
+Generated: 7/12/2026, 5:09:36 pm
+Total: 1 job(s) with email addresses
+Sent: 1 | Failed: 0
+Resume: C:\Users\gajanan.bankar\Documents\LinkedinAppTest\Gajanan_Bankar_Resume.pdf
+
+======================================================================
+JOB 1 of 1  |  Match Score: 60%
+======================================================================
+
+Position:  Walk-in || Automation Tester
+Company:   Expleo
+Location:  Chennai
+Salary:    Not disclosed
+Job URL:   https://www.naukri.com/job-listings-automation-tester-expleo-chennai-3-to-8-years-071226002373
+Sent to:   arunkumar.thangamani@expleogroup.com
+Subject:   Walk-in || Automation Tester — Gajanan Bankar | 6+ Yrs Playwright & Test Automation
+Status:    SENT
