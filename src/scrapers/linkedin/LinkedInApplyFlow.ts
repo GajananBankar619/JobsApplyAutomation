@@ -607,16 +607,7 @@ export class LinkedInApplyFlow {
   }
 
   private async clickRadioInContainer(container: ReturnType<Page['locator']>, answer: string, questionText: string): Promise<void> {
-    // Try label text match first
-    const radioLabel = container.locator('label').filter({ hasText: new RegExp(answer, 'i') }).first();
-    if (await radioLabel.isVisible({ timeout: 500 }).catch(() => false)) {
-      await radioLabel.scrollIntoViewIfNeeded();
-      await radioLabel.click();
-      logger.debug(`Radio "${questionText.slice(0, 40)}" -> "${answer}"`);
-      await delay(400);
-      return;
-    }
-    // Fallback: click the radio input whose sibling/label text matches
+    // Find all radios in this container and their labels
     const radios = container.locator('input[type="radio"]');
     const count = await radios.count();
     for (let i = 0; i < count; i++) {
@@ -624,20 +615,52 @@ export class LinkedInApplyFlow {
       const id = await radio.getAttribute('id') ?? '';
       let labelText = '';
       if (id) {
+        // Look for label anywhere on the page (not just in container)
         const escapedId = id.replace(/([^\w-])/g, '\\$1');
-        labelText = (await container.locator(`label[for="${escapedId}"]`).textContent().catch(() => '')) ?? '';
+        labelText = (await this.page.locator(`label[for="${escapedId}"]`).textContent({ timeout: 1000 }).catch(() => '')) ?? '';
       }
       if (!labelText) {
-        labelText = (await radio.locator('xpath=..').textContent().catch(() => '')) ?? '';
+        labelText = (await radio.locator('xpath=..').textContent({ timeout: 1000 }).catch(() => '')) ?? '';
       }
-      if (labelText.toLowerCase().trim().includes(answer.toLowerCase())) {
-        await radio.scrollIntoViewIfNeeded().catch(() => {});
-        await radio.click({ force: true });
-        logger.debug(`Radio "${questionText.slice(0, 40)}" -> "${answer}" (input click)`);
-        await delay(400);
+      if (!labelText.toLowerCase().trim().includes(answer.toLowerCase())) continue;
+
+      // Found matching radio — click via multiple strategies
+      await radio.scrollIntoViewIfNeeded().catch(() => {});
+
+      // Strategy 1: click the label (native HTML behavior)
+      if (id) {
+        const escapedId = id.replace(/([^\w-])/g, '\\$1');
+        const label = this.page.locator(`label[for="${escapedId}"]`).first();
+        if (await label.isVisible({ timeout: 500 }).catch(() => false)) {
+          await label.click();
+          await delay(300);
+          if (await radio.isChecked().catch(() => false)) {
+            logger.debug(`Radio "${questionText.slice(0, 40)}" -> "${answer}" (label click)`);
+            return;
+          }
+        }
+      }
+
+      // Strategy 2: force-click the input directly
+      await radio.click({ force: true }).catch(() => {});
+      await delay(300);
+      if (await radio.isChecked().catch(() => false)) {
+        logger.debug(`Radio "${questionText.slice(0, 40)}" -> "${answer}" (force click)`);
         return;
       }
+
+      // Strategy 3: use evaluate to set checked and dispatch change
+      await radio.evaluate((el) => {
+        (el as HTMLInputElement).checked = true;
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      });
+      await delay(300);
+      logger.debug(`Radio "${questionText.slice(0, 40)}" -> "${answer}" (evaluate)`);
+      return;
     }
+    logger.debug(`Radio "${questionText.slice(0, 40)}": no matching option for "${answer}" (${count} radios found)`);
   }
 
   private async tryCheckBoxes(): Promise<void> {
