@@ -44,14 +44,17 @@ const CTC_KEYWORDS = ['ctc', 'salary', 'annual', 'compensation', 'package'];
 
 // Radio questions -> which option to click (Yes/No)
 const RADIO_ANSWERS: Record<string, string> = {
+  'have you personally': 'Yes',
+  'do you have experience': 'Yes',
   'relocate': 'Yes',
   'willing to relocate': 'Yes',
   'legally authorized': 'Yes',
+  'legally authorised': 'Yes',
   'authorized to work': 'Yes',
+  'authorised to work': 'Yes',
   'work authorization': 'Yes',
   'worked with': 'No',
   'worked at': 'No',
-  'past': 'No',
   'sponsor': 'No',
   'visa': 'No',
   'disability': 'No',
@@ -71,8 +74,12 @@ const RADIO_ANSWERS: Record<string, string> = {
 const TEXT_ANSWERS: Record<string, string> = {
   'current ctc': '11',
   'current salary': '1100000',
+  'current or most recent annual': '1100000',
+  'recent annual total ctc': '1100000',
   'expected ctc': '17',
   'expected salary': '1700000',
+  'expected annual total ctc': '1700000',
+  'expected annual total': '1700000',
   'notice period': '60',
   'notice': '60',
   'experience': '6',
@@ -99,6 +106,19 @@ const TEXT_ANSWERS: Record<string, string> = {
   'api': '5',
   'automation': '6',
   'testing': '6',
+  'automated test code': '72',
+  'automation framework': '72',
+  'calendar days': '60',
+  'contractual notice': '60',
+  'months of experience': '72',
+  'months of professional': '72',
+  'writing playwright': '48',
+  'playwright automation': '48',
+  'hands-on experience': '72',
+  'cypress': '24',
+  'manual testing': '72',
+  'ci/cd': '48',
+  'git': '72',
 };
 
 // Checkbox label keywords that should be auto-checked
@@ -411,29 +431,36 @@ export class LinkedInApplyFlow {
   private async logFormState(step: number): Promise<void> {
     try {
       const state = await this.page.evaluate(() => {
-        const modal = document.querySelector('[role="dialog"]')
+        // Find modal using same fallback strategy as findModal
+        let modal: Element | null = document.querySelector('[role="dialog"]')
           ?? document.querySelector('[class*="artdeco-modal"]')
           ?? document.querySelector('[class*="jobs-easy-apply"]')
-          ?? document.querySelector('[class*="easy-apply"]')
-          ?? document.querySelector('.artdeco-modal-overlay .artdeco-modal');
-        if (!modal) return 'No modal found. Overlay classes: ' + Array.from(document.querySelectorAll('[class*="modal"], [class*="overlay"], [class*="dialog"]')).map(el => el.className.split(' ').slice(0, 3).join(' ')).join(' | ');
-        const labels = Array.from(modal.querySelectorAll('label')).map(l => l.textContent?.trim()).filter(Boolean);
-        const selects = Array.from(modal.querySelectorAll('select')).map(s => {
-          const label = s.id ? document.querySelector(`label[for="${CSS.escape(s.id)}"]`)?.textContent?.trim() : '';
-          return `SELECT(${label || s.id || 'unknown'}: val="${s.value}")`;
-        });
-        const radios = Array.from(modal.querySelectorAll('input[type="radio"]'));
-        const radioNames = [...new Set(radios.map(r => r.getAttribute('name')))];
-        const checkboxes = modal.querySelectorAll('input[type="checkbox"]').length;
-        const textInputs = Array.from(modal.querySelectorAll('input[type="text"], input:not([type]), textarea')).map(i => {
+          ?? document.querySelector('[class*="easy-apply"]');
+        if (!modal) {
+          // Fallback: find the "Apply to" header ancestor
+          const headers = document.querySelectorAll('h2, h3');
+          for (const h of Array.from(headers)) {
+            if (/Apply to/i.test(h.textContent ?? '')) {
+              modal = h.closest('div[class]') ?? h.parentElement;
+              break;
+            }
+          }
+        }
+        if (!modal) modal = document.body;
+
+        const textInputs = Array.from(modal.querySelectorAll('input[type="text"], input[type="number"], input:not([type]):not([type="hidden"]):not([type="radio"]):not([type="checkbox"]):not([type="file"]), textarea')).map(i => {
           const inp = i as HTMLInputElement;
-          const label = inp.id ? document.querySelector(`label[for="${CSS.escape(inp.id)}"]`)?.textContent?.trim() : '';
-          return `${label || inp.id || 'unknown'}=${inp.value ? '"' + inp.value.slice(0, 20) + '"' : 'empty'}`;
+          const ariaLabel = inp.getAttribute('aria-label')?.slice(0, 30) ?? '';
+          const label = inp.id ? document.querySelector(`label[for="${CSS.escape(inp.id)}"]`)?.textContent?.trim().slice(0, 30) : '';
+          return `${label || ariaLabel || inp.id || '?'}=${inp.value ? '"' + inp.value.slice(0, 15) + '"' : 'empty'}`;
         });
-        const errors = modal.querySelectorAll('.artdeco-inline-feedback--error').length;
-        return `Labels:${labels.length} Selects:[${selects.join(',')}] RadioGroups:${radioNames.length}(${radioNames.join(',')}) Checkboxes:${checkboxes} TextInputs:[${textInputs.join(',')}] Errors:${errors}`;
+        const selects = Array.from(modal.querySelectorAll('select')).length;
+        const radios = [...new Set(Array.from(modal.querySelectorAll('input[type="radio"]')).map(r => r.getAttribute('name')))].length;
+        const checkboxes = modal.querySelectorAll('input[type="checkbox"]').length;
+        const errors = modal.querySelectorAll('[class*="error"], [class*="invalid"]').length;
+        return `Text:[${textInputs.join(',')}] Selects:${selects} Radios:${radios} CB:${checkboxes} Errors:${errors}`;
       });
-      logger.debug(`Step ${step + 1} form state: ${state}`);
+      logger.debug(`Step ${step + 1} form: ${state}`);
     } catch {
       // Best effort
     }
@@ -469,10 +496,11 @@ export class LinkedInApplyFlow {
     try {
       const scope = await this.getModalScopeResolved();
 
+      // Strategy 1: label[for] association (standard HTML)
       const labels = scope.locator('label');
-      const count = await labels.count();
+      const labelCount = await labels.count();
 
-      for (let i = 0; i < count; i++) {
+      for (let i = 0; i < labelCount; i++) {
         const label = labels.nth(i);
         const labelText = (await label.textContent() ?? '').toLowerCase().trim();
         if (!labelText) continue;
@@ -487,7 +515,6 @@ export class LinkedInApplyFlow {
         const tagName = await input.evaluate(el => el.tagName);
         const inputType = await input.getAttribute('type') ?? '';
 
-        // Handle SELECT (dropdown) fields
         if (tagName === 'SELECT') {
           const currentVal = await input.inputValue().catch(() => '');
           if (currentVal && currentVal !== '' && !currentVal.includes('Select')) continue;
@@ -507,10 +534,8 @@ export class LinkedInApplyFlow {
           continue;
         }
 
-        // Skip non-text inputs
         if (inputType === 'file' || inputType === 'checkbox' || inputType === 'radio') continue;
 
-        // Handle text/number inputs
         const currentValue = await input.inputValue().catch(() => '');
         if (currentValue && currentValue.length > 0) continue;
 
@@ -520,6 +545,60 @@ export class LinkedInApplyFlow {
           await input.fill(answer);
           logger.debug(`Text "${labelText.slice(0, 40)}" -> "${answer}"`);
           await delay(300);
+        }
+      }
+
+      // Strategy 2: find inputs via aria-label or nearby question text (LinkedIn often skips label[for])
+      const inputs = scope.locator('input[type="text"], input[type="number"], input:not([type]):not([type="hidden"]):not([type="radio"]):not([type="checkbox"]):not([type="file"]), textarea');
+      const inputCount = await inputs.count();
+
+      for (let i = 0; i < inputCount; i++) {
+        const input = inputs.nth(i);
+        const currentValue = await input.inputValue().catch(() => '');
+        if (currentValue && currentValue.length > 0) continue;
+
+        // Check if already handled by Strategy 1 (has a label[for])
+        const inputId = await input.getAttribute('id').catch(() => '') ?? '';
+        if (inputId) {
+          const hasLabel = await this.page.locator(`label[for="${inputId.replace(/([^\w-])/g, '\\$1')}"]`).count() > 0;
+          if (hasLabel) continue;
+        }
+
+        // Try aria-label
+        let questionText = (await input.getAttribute('aria-label').catch(() => '') ?? '').toLowerCase().trim();
+
+        // Try placeholder
+        if (!questionText) {
+          questionText = (await input.getAttribute('placeholder').catch(() => '') ?? '').toLowerCase().trim();
+        }
+
+        // Walk up to find nearby question text (p, span, label preceding the input container)
+        if (!questionText) {
+          questionText = await input.evaluate((el) => {
+            let container: Element | null = el;
+            for (let d = 0; d < 5 && container; d++) {
+              const prevSib = container.previousElementSibling;
+              if (prevSib) {
+                const text = prevSib.textContent?.trim();
+                if (text && text.length > 3 && text.length < 300) return text;
+              }
+              container = container.parentElement;
+            }
+            return '';
+          });
+          questionText = questionText.toLowerCase().trim();
+        }
+
+        if (!questionText) continue;
+
+        const answer = this.matchText(questionText);
+        if (answer) {
+          await input.scrollIntoViewIfNeeded();
+          await input.fill(answer);
+          logger.debug(`Text (aria) "${questionText.slice(0, 40)}" -> "${answer}"`);
+          await delay(300);
+        } else {
+          logger.debug(`Text (aria) "${questionText.slice(0, 40)}": no keyword match`);
         }
       }
     } catch (err) {
@@ -538,13 +617,22 @@ export class LinkedInApplyFlow {
         const fieldset = fieldsets.nth(i);
         if (await fieldset.locator('input[type="radio"]').count() === 0) continue;
         if (await fieldset.locator('input[type="radio"]:checked').count() > 0) continue;
+
+        let legendText = '';
         const legendEl = fieldset.locator('legend, span').first();
-        const legendText = (await legendEl.textContent({ timeout: 2000 }).catch(() => '') ?? '').toLowerCase().trim();
+        legendText = (await legendEl.textContent({ timeout: 2000 }).catch(() => '') ?? '').toLowerCase().trim();
+
+        // Fallback: use aria-label from the first radio
+        if (!legendText) {
+          const ariaLabel = await fieldset.locator('input[type="radio"]').first().getAttribute('aria-label').catch(() => '') ?? '';
+          legendText = ariaLabel.toLowerCase().trim();
+        }
         if (!legendText) continue;
 
         const answer = this.matchRadio(legendText);
-        if (answer) {
-          await this.clickRadioInContainer(fieldset, answer, legendText);
+        await this.clickRadioInContainer(fieldset, answer ?? 'Yes', legendText);
+        if (!answer) {
+          logger.debug(`Radio "${legendText.slice(0, 40)}": no keyword match (fieldset), defaulting to "Yes"`);
         }
       }
 
@@ -592,13 +680,24 @@ export class LinkedInApplyFlow {
           return '';
         });
 
-        const questionLower = questionText.toLowerCase().trim();
+        let questionLower = questionText.toLowerCase().trim();
+
+        // Fallback: use aria-label from the first radio if no question text found via DOM walk
+        if (!questionLower) {
+          const ariaLabel = await firstRadio.getAttribute('aria-label').catch(() => '') ?? '';
+          questionLower = ariaLabel.toLowerCase().trim();
+        }
         if (!questionLower) continue;
 
         const answer = this.matchRadio(questionLower);
         if (answer) {
           const groupContainer = scope.locator(`input[type="radio"][name="${escapedName}"]`).first().locator('xpath=ancestor::*[.//input[@type="radio"]][last()]');
           await this.clickRadioInContainer(groupContainer.first(), answer, questionLower);
+        } else {
+          // Default to "Yes" for unmatched questions — most LinkedIn radio questions are eligibility checks
+          logger.debug(`Radio "${questionLower.slice(0, 40)}": no keyword match, defaulting to "Yes"`);
+          const groupContainer = scope.locator(`input[type="radio"][name="${escapedName}"]`).first().locator('xpath=ancestor::*[.//input[@type="radio"]][last()]');
+          await this.clickRadioInContainer(groupContainer.first(), 'Yes', questionLower);
         }
       }
     } catch (err) {
@@ -607,29 +706,87 @@ export class LinkedInApplyFlow {
   }
 
   private async clickRadioInContainer(container: ReturnType<Page['locator']>, answer: string, questionText: string): Promise<void> {
-    // Find all radios in this container and their labels
     const radios = container.locator('input[type="radio"]');
     const count = await radios.count();
-    for (let i = 0; i < count; i++) {
-      const radio = radios.nth(i);
-      const id = await radio.getAttribute('id') ?? '';
-      let labelText = '';
-      if (id) {
-        // Look for label anywhere on the page (not just in container)
-        const escapedId = id.replace(/([^\w-])/g, '\\$1');
-        labelText = (await this.page.locator(`label[for="${escapedId}"]`).textContent({ timeout: 1000 }).catch(() => '')) ?? '';
-      }
-      if (!labelText) {
-        labelText = (await radio.locator('xpath=..').textContent({ timeout: 1000 }).catch(() => '')) ?? '';
-      }
-      if (!labelText.toLowerCase().trim().includes(answer.toLowerCase())) continue;
+    const answerLower = answer.toLowerCase();
+
+    // Gather all radio info in one evaluate call to avoid multiple slow Playwright round-trips
+    const radioInfos = await container.evaluate((root) => {
+      const inputs = Array.from(root.querySelectorAll('input[type="radio"]')) as HTMLInputElement[];
+      return inputs.map((el) => {
+        const id = el.id || '';
+        const name = el.name || '';
+        const value = el.value || '';
+
+        // Try label[for] text
+        let labelFor = '';
+        if (id) {
+          const lbl = document.querySelector(`label[for="${CSS.escape(id)}"]`);
+          if (lbl?.textContent?.trim()) labelFor = lbl.textContent.trim();
+        }
+
+        // LinkedIn-specific: option text is in a <p> inside a sibling div of the radio's parent.
+        // Structure: div.makke0 > [input + label] sits next to div.makke6 > p containing "Yes"/"No"
+        // Both are children of div.makg4m (the option wrapper).
+        let optionText = '';
+        const radioParent = el.parentElement;
+        const optionWrapper = radioParent?.parentElement;
+        if (optionWrapper) {
+          const p = optionWrapper.querySelector('p');
+          if (p?.textContent?.trim()) optionText = p.textContent.trim();
+        }
+
+        // Fallback: wrapping label text
+        let parentLabel = '';
+        const closestLabel = el.closest('label');
+        if (closestLabel?.textContent?.trim()) parentLabel = closestLabel.textContent.trim();
+
+        // Fallback: sibling text (span, label next to the input)
+        let siblingText = '';
+        let sib = el.nextElementSibling;
+        for (let d = 0; d < 3 && sib; d++) {
+          const t = sib.textContent?.trim();
+          if (t && t.length > 0 && t.length < 100) { siblingText = t; break; }
+          sib = sib.nextElementSibling;
+        }
+
+        // Fallback: parent's sibling text
+        let parentSiblingText = '';
+        if (radioParent) {
+          let pSib = radioParent.nextElementSibling;
+          for (let d = 0; d < 3 && pSib; d++) {
+            const t = pSib.textContent?.trim();
+            if (t && t.length > 0 && t.length < 100) { parentSiblingText = t; break; }
+            pSib = pSib.nextElementSibling;
+          }
+        }
+
+        return { id, name, value, labelFor, optionText, parentLabel, siblingText, parentSiblingText };
+      });
+    });
+
+    for (let i = 0; i < radioInfos.length; i++) {
+      const info = radioInfos[i];
+      // Build a combined label from all sources, in priority order
+      const candidates = [
+        info.optionText,
+        info.labelFor,
+        info.siblingText,
+        info.parentSiblingText,
+        info.parentLabel,
+        info.value,
+      ].filter(Boolean);
+
+      const matched = candidates.some(c => c.toLowerCase().includes(answerLower));
+      if (!matched) continue;
 
       // Found matching radio — click via multiple strategies
+      const radio = radios.nth(i);
       await radio.scrollIntoViewIfNeeded().catch(() => {});
 
-      // Strategy 1: click the label (native HTML behavior)
-      if (id) {
-        const escapedId = id.replace(/([^\w-])/g, '\\$1');
+      // Strategy 1: click the label element (works even with empty text via for= attribute)
+      if (info.id) {
+        const escapedId = info.id.replace(/([^\w-])/g, '\\$1');
         const label = this.page.locator(`label[for="${escapedId}"]`).first();
         if (await label.isVisible({ timeout: 500 }).catch(() => false)) {
           await label.click();
@@ -641,7 +798,16 @@ export class LinkedInApplyFlow {
         }
       }
 
-      // Strategy 2: force-click the input directly
+      // Strategy 2: click the option wrapper (the grandparent div containing the <p> text)
+      const optionWrapper = radio.locator('xpath=../..').first();
+      await optionWrapper.click({ force: true }).catch(() => {});
+      await delay(300);
+      if (await radio.isChecked().catch(() => false)) {
+        logger.debug(`Radio "${questionText.slice(0, 40)}" -> "${answer}" (wrapper click)`);
+        return;
+      }
+
+      // Strategy 3: force-click the input
       await radio.click({ force: true }).catch(() => {});
       await delay(300);
       if (await radio.isChecked().catch(() => false)) {
@@ -649,7 +815,7 @@ export class LinkedInApplyFlow {
         return;
       }
 
-      // Strategy 3: use evaluate to set checked and dispatch change
+      // Strategy 4: evaluate to set checked + dispatch events
       await radio.evaluate((el) => {
         (el as HTMLInputElement).checked = true;
         el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -660,7 +826,12 @@ export class LinkedInApplyFlow {
       logger.debug(`Radio "${questionText.slice(0, 40)}" -> "${answer}" (evaluate)`);
       return;
     }
-    logger.debug(`Radio "${questionText.slice(0, 40)}": no matching option for "${answer}" (${count} radios found)`);
+
+    const debugParts = radioInfos.map(info => {
+      const sources = [info.optionText, info.labelFor, info.siblingText, info.parentSiblingText, info.value].filter(Boolean);
+      return `opt="${info.optionText}" [${sources.map(s => s.slice(0, 20)).join(',')}]`;
+    });
+    logger.debug(`Radio "${questionText.slice(0, 40)}": no match for "${answer}". ${debugParts.join(' | ')}`);
   }
 
   private async tryCheckBoxes(): Promise<void> {
@@ -784,7 +955,9 @@ export class LinkedInApplyFlow {
   }
 
   private matchText(labelText: string): string | null {
-    for (const [keyword, answer] of Object.entries(TEXT_ANSWERS)) {
+    // Sort by keyword length descending so more specific matches win
+    const sorted = Object.entries(TEXT_ANSWERS).sort((a, b) => b[0].length - a[0].length);
+    for (const [keyword, answer] of sorted) {
       if (labelText.includes(keyword)) return answer;
     }
     return null;

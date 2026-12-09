@@ -5,14 +5,16 @@ import chalk from "chalk";
 
 type LogLevel = "debug" | "info" | "warn" | "error" | "success";
 
-const isDebugEnabled = process.env.LOG_LEVEL === "debug";
+function isDebugEnabled(): boolean {
+  return process.env.LOG_LEVEL === "debug";
+}
 
 function timestamp(): string {
   return new Date().toISOString().slice(11, 19);
 }
 
 function log(level: LogLevel, ...args: unknown[]): void {
-  if (level === "debug" && !isDebugEnabled) return;
+  if (level === "debug" && !isDebugEnabled()) return;
 
   const prefixes: Record<LogLevel, string> = {
     debug: chalk.gray(`[${timestamp()}] [DEBUG]`),
