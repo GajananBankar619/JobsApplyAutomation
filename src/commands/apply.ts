@@ -10,6 +10,7 @@ import { SessionManager } from '../browser/sessionManager.js';
 import { ApplicationStore } from '../tracker/store.js';
 import { ApplicationStatus } from '../tracker/types.js';
 import { NaukriApplyFlow } from '../scrapers/naukri/NaukriApplyFlow.js';
+import { pickResumeForJob } from '../utils/resumePicker.js';
 
 export interface ApplyCommandOptions {
   dryRun?: boolean;
@@ -105,8 +106,6 @@ export async function applyToJobs(options: ApplyCommandOptions): Promise<void> {
     config.apply.delayJitterMs,
   );
 
-  const resumePath = resolveFromRoot(config.resume.basePdfPath);
-
   let applied = 0;
   let skipped = 0;
   let failed = 0;
@@ -114,11 +113,13 @@ export async function applyToJobs(options: ApplyCommandOptions): Promise<void> {
   try {
     for (let i = 0; i < candidates.length; i++) {
       const job = candidates[i];
+      const resume = pickResumeForJob(job.title, job.matchedSkills);
       logger.info(`\n[${i + 1}/${candidates.length}] ${job.title} at ${job.company} (score: ${job.matchScore})`);
+      logger.info(`  Resume: ${resume.label}`);
 
       const result = await applyFlow.apply(job.url, job.jobId, {
         dryRun,
-        resumePath,
+        resumePath: resume.path,
         maxApplications: maxApps,
         delayBetweenAppsMs: config.apply.delayBetweenApplicationsMs,
       });
@@ -137,7 +138,7 @@ export async function applyToJobs(options: ApplyCommandOptions): Promise<void> {
           status: dryRun ? ApplicationStatus.MATCHED : ApplicationStatus.APPLIED,
           appliedAt: dryRun ? null : new Date().toISOString(),
           applyFlowType: result.flowType,
-          resumeUsed: resumePath,
+          resumeUsed: resume.path,
           updatedAt: new Date().toISOString(),
         });
       } else {

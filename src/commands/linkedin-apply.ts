@@ -1,6 +1,8 @@
 // ABOUTME: LinkedIn apply command — tries Easy Apply on all matched jobs, reports failures.
-// ABOUTME: Saves jobs it could not auto-apply to in a separate file for manual follow-up.
+// ABOUTME: Validates session, selects resume per job type, saves manual-apply list for failures.
 
+import path from 'node:path';
+import { writeFile } from 'node:fs/promises';
 import { loadConfig } from '../config/configLoader.js';
 import { logger } from '../utils/logger.js';
 import { resolveFromRoot } from '../utils/fileHelpers.js';
@@ -9,8 +11,9 @@ import { SessionManager } from '../browser/sessionManager.js';
 import { ApplicationStore } from '../tracker/store.js';
 import { ApplicationStatus } from '../tracker/types.js';
 import { LinkedInApplyFlow, type LinkedInApplyResult } from '../scrapers/linkedin/LinkedInApplyFlow.js';
-import { RateLimiter } from '../utils/rateLimit.js';
-import { writeFile } from 'node:fs/promises';
+import { RateLimiter, delay } from '../utils/rateLimit.js';
+import { pickResumeForJob } from '../utils/resumePicker.js';
+import { LINKEDIN_SELECTORS } from '../scrapers/linkedin/selectors.js';
 
 export interface LinkedInApplyOptions {
   minScore?: number;
@@ -57,10 +60,34 @@ export async function linkedinApply(options: LinkedInApplyOptions): Promise<void
     return;
   }
 
-  await browserManager.launch({ headless: false, sessionPath });
+  const context = await browserManager.launch({ headless: false, sessionPath });
+
+  // Validate LinkedIn session before starting the apply loop
+  if (!dryRun) {
+    const checkPage = await context.newPage();
+    try {
+      await checkPage.goto('https://www.linkedin.com/feed/', { waitUntil: 'domcontentloaded', timeout: 20000 });
+      for (let i = 0; i < 8; i++) {
+        await delay(2000);
+        const bodyLen = await checkPage.locator('body').evaluate(el => (el as HTMLElement).innerText?.length ?? 0);
+        if (bodyLen > 200) break;
+      }
+      const isLoggedIn = await checkPage.locator(LINKEDIN_SELECTORS.login.loggedInIndicator)
+        .first().isVisible({ timeout: 5000 }).catch(() => false);
+      if (!isLoggedIn) {
+        logger.error('LinkedIn session expired. Run "auth login --site linkedin" to refresh.');
+        await checkPage.close();
+        await browserManager.close();
+        return;
+      }
+      logger.success('LinkedIn session valid.');
+    } finally {
+      await checkPage.close();
+    }
+  }
+
   const page = await browserManager.newPage();
-  const resumePath = resolveFromRoot(config.resume.basePdfPath);
-  const applyFlow = new LinkedInApplyFlow(page, resumePath);
+  const applyFlow = new LinkedInApplyFlow(page);
   const rateLimiter = new RateLimiter(5000, 3000);
 
   const applied: LinkedInApplyResult[] = [];
@@ -69,9 +96,11 @@ export async function linkedinApply(options: LinkedInApplyOptions): Promise<void
   try {
     for (let i = 0; i < candidates.length; i++) {
       const job = candidates[i];
+      const resume = pickResumeForJob(job.title, job.matchedSkills);
       logger.info(`\n[${i + 1}/${candidates.length}] ${job.title} at ${job.company} (score: ${job.matchScore})`);
+      logger.info(`  Resume: ${path.basename(resume.path)} (${resume.label})`);
 
-      const result = await applyFlow.apply(job.url, job.jobId, job.title, job.company, dryRun);
+      const result = await applyFlow.apply(job.url, job.jobId, job.title, job.company, dryRun, resume.path);
 
       if (result.success) {
         applied.push(result);
@@ -80,7 +109,8 @@ export async function linkedinApply(options: LinkedInApplyOptions): Promise<void
             status: ApplicationStatus.APPLIED,
             appliedAt: new Date().toISOString(),
             applyFlowType: result.flowType,
-            notes: `LinkedIn ${result.flowType} applied`,
+            resumeUsed: resume.path,
+            notes: `LinkedIn ${result.flowType} applied (${resume.label})`,
           });
         }
       } else {
@@ -125,7 +155,6 @@ export async function linkedinApply(options: LinkedInApplyOptions): Promise<void
       );
     }
 
-    // Save to file
     const filePath = resolveFromRoot('data', 'linkedin-manual-apply.txt');
     const header = `LinkedIn Manual Apply — ${new Date().toLocaleDateString()}\nJobs that could not be auto-applied\n\n`;
     await writeFile(filePath, header + manualLines.join('\n'), 'utf-8');

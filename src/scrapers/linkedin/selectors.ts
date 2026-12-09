@@ -18,6 +18,7 @@ export const LINKEDIN_SELECTORS = {
     fullDescription: 'div.description__text, div.show-more-less-html__markup, div.jobs-description__content',
     easyApplyButton: 'button.jobs-apply-button, button[aria-label*="Easy Apply"]',
     externalApplyLink: 'a.jobs-apply-button--external, a[data-tracking-control-name*="apply"]',
+    appliedBadge: 'span.artdeco-inline-feedback, span.jobs-apply-badge, li-icon[type="success-pebble-icon"]',
   },
 
   easyApply: {
