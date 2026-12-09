@@ -183,6 +183,7 @@ export class LinkedInApplyFlow {
 
   private async handleEasyApplyForm(resumePath: string): Promise<boolean> {
     const maxSteps = 15;
+    let stuckCount = 0;
 
     for (let step = 0; step < maxSteps; step++) {
       await delay(1500 + Math.random() * 1000);
@@ -208,8 +209,19 @@ export class LinkedInApplyFlow {
 
       // Try advancing the form with Review/Next/Continue
       const advanced = await this.tryAdvanceForm(step);
-      if (advanced === 'advanced') continue;
+      if (advanced === 'advanced') {
+        stuckCount = 0;
+        continue;
+      }
       if (advanced === 'submitted') return true;
+      if (advanced === 'stuck') {
+        stuckCount++;
+        if (stuckCount >= 3) {
+          logger.warn(`Form stuck for ${stuckCount} consecutive attempts — giving up.`);
+          break;
+        }
+        continue;
+      }
 
       // No button found — check if modal closed (success) or stuck
       const modalGone = await this.isModalClosed();
@@ -432,9 +444,11 @@ export class LinkedInApplyFlow {
       const fsCount = await fieldsets.count();
       for (let i = 0; i < fsCount; i++) {
         const fieldset = fieldsets.nth(i);
-        const legendText = (await fieldset.locator('legend, span').first().textContent() ?? '').toLowerCase().trim();
-        if (!legendText) continue;
+        if (await fieldset.locator('input[type="radio"]').count() === 0) continue;
         if (await fieldset.locator('input[type="radio"]:checked').count() > 0) continue;
+        const legendEl = fieldset.locator('legend, span').first();
+        const legendText = (await legendEl.textContent({ timeout: 2000 }).catch(() => '') ?? '').toLowerCase().trim();
+        if (!legendText) continue;
 
         const answer = this.matchRadio(legendText);
         if (answer) {
