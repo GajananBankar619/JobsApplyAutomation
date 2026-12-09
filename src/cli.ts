@@ -25,10 +25,11 @@ const auth = program.command('auth').description('Manage login sessions');
 
 auth
   .command('login')
-  .description('Open browser for manual Naukri login and save session')
-  .action(async () => {
+  .description('Open browser for manual login and save session')
+  .option('--site <site>', 'Site to login to: naukri or linkedin (default: naukri)')
+  .action(async (opts) => {
     try {
-      await authLogin();
+      await authLogin(opts.site ?? 'naukri');
     } catch (err) {
       logger.error(`Auth login failed: ${err instanceof Error ? err.message : err}`);
       process.exit(1);
@@ -37,10 +38,11 @@ auth
 
 auth
   .command('status')
-  .description('Check if saved Naukri session is still valid')
-  .action(async () => {
+  .description('Check if saved session exists')
+  .option('--site <site>', 'Site to check: naukri or linkedin (default: naukri)')
+  .action(async (opts) => {
     try {
-      await authStatus();
+      await authStatus(opts.site ?? 'naukri');
     } catch (err) {
       logger.error(`Auth status check failed: ${err instanceof Error ? err.message : err}`);
       process.exit(1);

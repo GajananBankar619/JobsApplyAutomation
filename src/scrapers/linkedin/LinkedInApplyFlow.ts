@@ -16,31 +16,51 @@ export interface LinkedInApplyResult {
   failReason?: string;
 }
 
-const QUESTIONNAIRE_ANSWERS: Record<string, string> = {
+// Dropdown questions → option text to select (partial match on option text)
+const DROPDOWN_ANSWERS: Record<string, string> = {
   'current ctc': '11',
-  'current salary': '11',
-  'current compensation': '11',
+  'current annual': '11',
   'expected ctc': '17',
-  'expected salary': '17',
-  'expected compensation': '17',
-  'notice period': '30',
-  'notice': '30',
+  'expected annual': '17',
+  'notice period': '2 month',
+  'degree': 'bachelor',
+  'education': 'bachelor',
+  'graduate': 'bachelor',
+  'citizenship': 'citizen',
+  'experience': '6',
+  'total experience': '6',
+};
+
+// Radio questions → which option to click (Yes/No)
+const RADIO_ANSWERS: Record<string, string> = {
+  'relocate': 'Yes',
+  'willing to relocate': 'Yes',
+  'legally authorized': 'Yes',
+  'authorized to work': 'Yes',
+  'work authorization': 'Yes',
+  'worked with': 'No',
+  'worked at': 'No',
+  'past': 'No',
+  'sponsor': 'No',
+  'visa': 'No',
+  'disability': 'No',
+  'veteran': 'No',
+  'gender': 'Male',
+};
+
+// Text input questions → value to type
+const TEXT_ANSWERS: Record<string, string> = {
+  'current ctc': '11',
+  'current salary': '1100000',
+  'expected ctc': '17',
+  'expected salary': '1700000',
+  'notice period': '60',
+  'notice': '60',
   'experience': '6',
   'total experience': '6',
   'year': '6',
-  'willing to relocate': 'Yes',
-  'relocate': 'Yes',
-  'relocation': 'Yes',
-  'work authorization': 'Yes',
-  'authorized': 'Yes',
-  'legally authorized': 'Yes',
-  'sponsor': 'No',
-  'visa': 'No',
   'city': 'Nagpur',
   'location': 'Nagpur',
-  'current location': 'Nagpur',
-  'preferred location': 'Open to relocate across India',
-  'proficien': '6',
   'playwright': '4',
   'selenium': '5',
   'typescript': '4',
@@ -49,12 +69,6 @@ const QUESTIONNAIRE_ANSWERS: Record<string, string> = {
   'api': '5',
   'automation': '6',
   'testing': '6',
-  'manual testing': '3',
-  'ci/cd': '4',
-  'jenkins': '4',
-  'git': '6',
-  'agile': '6',
-  'scrum': '6',
 };
 
 export class LinkedInApplyFlow {
@@ -139,9 +153,6 @@ export class LinkedInApplyFlow {
 
       // Try to fill any empty text fields
       await this.tryFillFields();
-
-      // Try to handle select/dropdown fields
-      await this.tryFillSelects();
 
       // Try to select radio buttons (usually "Yes" options)
       await this.trySelectRadios();
@@ -242,7 +253,13 @@ export class LinkedInApplyFlow {
 
   private async tryFillFields(): Promise<void> {
     try {
-      const labels = this.page.locator('label');
+      // Scope to the modal — LinkedIn uses a div with the apply form
+      const modal = this.page.locator('[class*="artdeco-modal"], [role="dialog"]').first();
+      const modalExists = await modal.count() > 0;
+      const scope = modalExists ? modal : this.page;
+
+      // Handle text inputs
+      const labels = scope.locator('label');
       const count = await labels.count();
 
       for (let i = 0; i < count; i++) {
@@ -250,112 +267,105 @@ export class LinkedInApplyFlow {
         const labelText = (await label.textContent() ?? '').toLowerCase().trim();
         if (!labelText) continue;
 
-        // Find the associated input
         const forId = await label.getAttribute('for');
         if (!forId) continue;
 
-        const input = this.page.locator(`#${forId}`);
+        const escapedId = forId.replace(/([^\w-])/g, '\\$1');
+        const input = this.page.locator(`#${escapedId}`);
         if (await input.count() === 0) continue;
 
         const tagName = await input.evaluate(el => el.tagName);
         const inputType = await input.getAttribute('type') ?? '';
-        const currentValue = await input.inputValue().catch(() => '');
 
-        // Skip if already filled
-        if (currentValue && currentValue.length > 0) continue;
+        // Handle SELECT (dropdown) fields
+        if (tagName === 'SELECT') {
+          const currentVal = await input.inputValue().catch(() => '');
+          if (currentVal && currentVal !== '' && !currentVal.includes('Select')) continue;
+
+          const answer = this.matchDropdown(labelText);
+          if (answer) {
+            const options = await input.locator('option').allTextContents();
+            const matchOption = options.find(o => o.toLowerCase().includes(answer.toLowerCase()));
+            if (matchOption) {
+              await input.selectOption({ label: matchOption.trim() });
+              logger.debug(`Dropdown "${labelText.slice(0, 40)}" → "${matchOption.trim()}"`);
+              await delay(500);
+            }
+          }
+          continue;
+        }
 
         // Skip non-text inputs
-        if (tagName === 'SELECT' || inputType === 'file' || inputType === 'checkbox' || inputType === 'radio') continue;
+        if (inputType === 'file' || inputType === 'checkbox' || inputType === 'radio') continue;
 
-        // Match label text to our answers
-        const answer = this.matchAnswer(labelText);
+        // Handle text/number inputs
+        const currentValue = await input.inputValue().catch(() => '');
+        if (currentValue && currentValue.length > 0) continue;
+
+        const answer = this.matchText(labelText);
         if (answer) {
+          await input.scrollIntoViewIfNeeded();
           await input.fill(answer);
-          logger.debug(`Filled "${labelText}" with "${answer}"`);
+          logger.debug(`Text "${labelText.slice(0, 40)}" → "${answer}"`);
           await delay(300);
         }
       }
-    } catch {
-      // Best effort field filling
-    }
-  }
-
-  private async tryFillSelects(): Promise<void> {
-    try {
-      const selects = this.page.locator('select');
-      const count = await selects.count();
-
-      for (let i = 0; i < count; i++) {
-        const select = selects.nth(i);
-        if (!await select.isVisible({ timeout: 500 }).catch(() => false)) continue;
-
-        const currentVal = await select.inputValue().catch(() => '');
-        if (currentVal && currentVal !== '' && currentVal !== 'Select an option') continue;
-
-        // Get the label for this select
-        const selectId = await select.getAttribute('id') ?? '';
-        let labelText = '';
-        if (selectId) {
-          labelText = (await this.page.locator(`label[for="${selectId}"]`).textContent().catch(() => '')) ?? '';
-        }
-        labelText = labelText.toLowerCase().trim();
-
-        // Try to match and select an appropriate option
-        const options = await select.locator('option').allTextContents();
-        if (options.length <= 1) continue;
-
-        // For Yes/No dropdowns
-        if (options.some(o => o.trim() === 'Yes')) {
-          if (labelText.includes('relocat') || labelText.includes('authorized') || labelText.includes('willing')) {
-            await select.selectOption({ label: 'Yes' });
-            logger.debug(`Selected "Yes" for "${labelText.slice(0, 40)}"`);
-            continue;
-          }
-        }
-
-        // For experience-related dropdowns, pick the highest reasonable option
-        if (labelText.includes('experience') || labelText.includes('year')) {
-          const numOptions = options.filter(o => /^\d+$/.test(o.trim()));
-          if (numOptions.length > 0) {
-            const best = numOptions.find(o => parseInt(o.trim()) <= 6) ?? numOptions[numOptions.length - 1];
-            await select.selectOption({ label: best.trim() });
-            logger.debug(`Selected "${best.trim()}" for "${labelText.slice(0, 40)}"`);
-          }
-        }
-      }
-    } catch {
-      // Best effort
+    } catch (err) {
+      logger.debug(`Field filling error: ${err instanceof Error ? err.message : err}`);
     }
   }
 
   private async trySelectRadios(): Promise<void> {
     try {
-      // Look for fieldsets with radio buttons — typically Yes/No questions
-      const fieldsets = this.page.locator('fieldset');
+      const modal = this.page.locator('[class*="artdeco-modal"], [role="dialog"]').first();
+      const modalExists = await modal.count() > 0;
+      const scope = modalExists ? modal : this.page;
+
+      const fieldsets = scope.locator('fieldset');
       const count = await fieldsets.count();
 
       for (let i = 0; i < count; i++) {
         const fieldset = fieldsets.nth(i);
-        const legendText = (await fieldset.locator('legend, span').first().textContent() ?? '').toLowerCase();
+        const legendText = (await fieldset.locator('legend, span').first().textContent() ?? '').toLowerCase().trim();
+        if (!legendText) continue;
 
-        // Try to select "Yes" for common questions
-        const yesRadio = fieldset.locator('label').filter({ hasText: /^Yes$/i }).first();
-        if (await yesRadio.isVisible({ timeout: 500 }).catch(() => false)) {
-          const isChecked = await fieldset.locator('input[type="radio"]:checked').count() > 0;
-          if (!isChecked) {
-            await yesRadio.click();
-            logger.debug(`Selected "Yes" for "${legendText.slice(0, 40)}"`);
-            await delay(300);
+        // Check if already answered
+        const isChecked = await fieldset.locator('input[type="radio"]:checked').count() > 0;
+        if (isChecked) continue;
+
+        // Match question text to our radio answers
+        const answer = this.matchRadio(legendText);
+        if (answer) {
+          const radioLabel = fieldset.locator('label').filter({ hasText: new RegExp(`^${answer}$`, 'i') }).first();
+          if (await radioLabel.isVisible({ timeout: 500 }).catch(() => false)) {
+            await radioLabel.scrollIntoViewIfNeeded();
+            await radioLabel.click();
+            logger.debug(`Radio "${legendText.slice(0, 40)}" → "${answer}"`);
+            await delay(400);
           }
         }
       }
-    } catch {
-      // Best effort radio selection
+    } catch (err) {
+      logger.debug(`Radio selection error: ${err instanceof Error ? err.message : err}`);
     }
   }
 
-  private matchAnswer(labelText: string): string | null {
-    for (const [keyword, answer] of Object.entries(QUESTIONNAIRE_ANSWERS)) {
+  private matchDropdown(labelText: string): string | null {
+    for (const [keyword, answer] of Object.entries(DROPDOWN_ANSWERS)) {
+      if (labelText.includes(keyword)) return answer;
+    }
+    return null;
+  }
+
+  private matchRadio(questionText: string): string | null {
+    for (const [keyword, answer] of Object.entries(RADIO_ANSWERS)) {
+      if (questionText.includes(keyword)) return answer;
+    }
+    return null;
+  }
+
+  private matchText(labelText: string): string | null {
+    for (const [keyword, answer] of Object.entries(TEXT_ANSWERS)) {
       if (labelText.includes(keyword)) return answer;
     }
     return null;
