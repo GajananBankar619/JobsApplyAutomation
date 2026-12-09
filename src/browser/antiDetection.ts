@@ -19,11 +19,9 @@ function randomInt(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
-export function getStealthViewport(): { width: number; height: number } {
-  return {
-    width: randomInt(1900, 1920),
-    height: randomInt(1060, 1080),
-  };
+export function getStealthViewport(): { width: number; height: number } | null {
+  // Return null to use --start-maximized (matches user's screen size)
+  return null;
 }
 
 export async function applyStealthSettings(context: BrowserContext): Promise<void> {

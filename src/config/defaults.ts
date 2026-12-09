@@ -73,8 +73,8 @@ export const DEFAULT_CONFIG: AppConfig = {
 
   questionnaire: {
     patterns: {
-      ".*current.*ctc.*|.*current.*salary.*": "8.5 LPA",
-      ".*expected.*ctc.*|.*expected.*salary.*": "12 LPA",
+      ".*current.*ctc.*|.*current.*salary.*": "11 LPA",
+      ".*expected.*ctc.*|.*expected.*salary.*": "17 LPA",
       ".*notice.*period.*": "30 days",
       ".*experience.*playwright.*": "4 years",
       ".*experience.*selenium.*": "5 years",
