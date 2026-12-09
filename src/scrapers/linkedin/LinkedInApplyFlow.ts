@@ -160,8 +160,19 @@ export class LinkedInApplyFlow {
       logger.info(`Clicking Easy Apply for ${jobId}...`);
       await easyApplyBtn.scrollIntoViewIfNeeded();
       await delay(500);
-      await easyApplyBtn.click();
-      await delay(3000 + Math.random() * 2000);
+      await Promise.all([
+        easyApplyBtn.click(),
+        this.page.waitForTimeout(3000 + Math.random() * 2000),
+      ]).catch(() => {});
+      await delay(1000);
+
+      // Verify modal appeared
+      const modalLocator = await this.findModal();
+      if (!modalLocator) {
+        logger.warn(`Job ${jobId}: Easy Apply modal did not appear after click.`);
+        await this.takeDebugScreenshot('no_modal');
+        return { ...base, success: false, flowType: 'easy_apply', failReason: 'no_modal' };
+      }
 
       // Handle the multi-step form
       const applied = await this.handleEasyApplyForm(resumePath);
@@ -190,6 +201,7 @@ export class LinkedInApplyFlow {
 
       await this.scrollModalContent();
       await this.tryUploadResume(resumePath);
+      await this.logFormState(step);
       await this.tryFillFields();
       await this.trySelectRadios();
       await this.tryCheckBoxes();
@@ -234,6 +246,7 @@ export class LinkedInApplyFlow {
       break;
     }
 
+    await this.takeDebugScreenshot('stuck_form');
     await this.dismissModal();
     return false;
   }
@@ -327,9 +340,11 @@ export class LinkedInApplyFlow {
   private async scrollModalContent(): Promise<void> {
     try {
       await this.page.evaluate(() => {
-        const modal = document.querySelector('[role="dialog"]') ??
-          document.querySelector('[class*="artdeco-modal"]') ??
-          document.querySelector('[class*="easy-apply"]');
+        const modal = document.querySelector('[role="dialog"]')
+          ?? document.querySelector('[class*="artdeco-modal"]')
+          ?? document.querySelector('[class*="jobs-easy-apply"]')
+          ?? document.querySelector('[class*="easy-apply"]')
+          ?? document.querySelector('.artdeco-modal-overlay .artdeco-modal');
         if (modal) {
           const scrollable = modal.querySelector('[class*="body"], [class*="content"], div[style*="overflow"]') ?? modal;
           scrollable.scrollTop = scrollable.scrollHeight;
@@ -341,11 +356,75 @@ export class LinkedInApplyFlow {
     }
   }
 
+  private async findModal(): Promise<ReturnType<Page['locator']> | null> {
+    const selectors = [
+      '[role="dialog"]',
+      '[class*="artdeco-modal"]',
+      '[class*="jobs-easy-apply-modal"]',
+      '[class*="easy-apply"]',
+      '.artdeco-modal-overlay .artdeco-modal',
+      'div[class*="modal"][class*="overlay"] div[class*="modal"]',
+    ];
+    for (const sel of selectors) {
+      const loc = this.page.locator(sel).first();
+      if (await loc.isVisible({ timeout: 1000 }).catch(() => false)) {
+        logger.debug(`Modal found with selector: ${sel}`);
+        return loc;
+      }
+    }
+    // Fallback: check if any visible container has "Apply to" header text
+    const applyHeader = this.page.locator('h2, h3').filter({ hasText: /Apply to/i }).first();
+    if (await applyHeader.isVisible({ timeout: 1000 }).catch(() => false)) {
+      const container = applyHeader.locator('xpath=ancestor::div[contains(@class,"modal") or contains(@class,"overlay") or contains(@class,"dialog")]').first();
+      if (await container.isVisible({ timeout: 500 }).catch(() => false)) {
+        logger.debug('Modal found via "Apply to" header ancestor');
+        return container;
+      }
+    }
+    return null;
+  }
+
+  private getModalScope(): ReturnType<Page['locator']> {
+    // Broad selector — tries all known modal patterns
+    return this.page.locator('[role="dialog"], [class*="artdeco-modal"], [class*="jobs-easy-apply"], [class*="easy-apply"]').first();
+  }
+
+  private async logFormState(step: number): Promise<void> {
+    try {
+      const state = await this.page.evaluate(() => {
+        const modal = document.querySelector('[role="dialog"]')
+          ?? document.querySelector('[class*="artdeco-modal"]')
+          ?? document.querySelector('[class*="jobs-easy-apply"]')
+          ?? document.querySelector('[class*="easy-apply"]')
+          ?? document.querySelector('.artdeco-modal-overlay .artdeco-modal');
+        if (!modal) return 'No modal found. Overlay classes: ' + Array.from(document.querySelectorAll('[class*="modal"], [class*="overlay"], [class*="dialog"]')).map(el => el.className.split(' ').slice(0, 3).join(' ')).join(' | ');
+        const labels = Array.from(modal.querySelectorAll('label')).map(l => l.textContent?.trim()).filter(Boolean);
+        const selects = Array.from(modal.querySelectorAll('select')).map(s => {
+          const label = s.id ? document.querySelector(`label[for="${CSS.escape(s.id)}"]`)?.textContent?.trim() : '';
+          return `SELECT(${label || s.id || 'unknown'}: val="${s.value}")`;
+        });
+        const radios = Array.from(modal.querySelectorAll('input[type="radio"]'));
+        const radioNames = [...new Set(radios.map(r => r.getAttribute('name')))];
+        const checkboxes = modal.querySelectorAll('input[type="checkbox"]').length;
+        const textInputs = Array.from(modal.querySelectorAll('input[type="text"], input:not([type]), textarea')).map(i => {
+          const inp = i as HTMLInputElement;
+          const label = inp.id ? document.querySelector(`label[for="${CSS.escape(inp.id)}"]`)?.textContent?.trim() : '';
+          return `${label || inp.id || 'unknown'}=${inp.value ? '"' + inp.value.slice(0, 20) + '"' : 'empty'}`;
+        });
+        const errors = modal.querySelectorAll('.artdeco-inline-feedback--error').length;
+        return `Labels:${labels.length} Selects:[${selects.join(',')}] RadioGroups:${radioNames.length}(${radioNames.join(',')}) Checkboxes:${checkboxes} TextInputs:[${textInputs.join(',')}] Errors:${errors}`;
+      });
+      logger.debug(`Step ${step + 1} form state: ${state}`);
+    } catch {
+      // Best effort
+    }
+  }
+
   private async tryUploadResume(resumePath: string): Promise<void> {
     try {
-      const modal = this.page.locator('[class*="artdeco-modal"], [role="dialog"]').first();
-      const modalExists = await modal.count() > 0;
-      const scope = modalExists ? modal : this.page;
+      const scope = this.getModalScope();
+      const modalExists = await scope.isVisible({ timeout: 500 }).catch(() => false);
+      if (!modalExists) return;
 
       // Skip if a resume is already shown (LinkedIn displays filename when one is attached)
       const resumeLabel = scope.locator('[class*="jobs-document-upload"] span, [class*="resume"] span');
@@ -371,9 +450,7 @@ export class LinkedInApplyFlow {
 
   private async tryFillFields(): Promise<void> {
     try {
-      const modal = this.page.locator('[class*="artdeco-modal"], [role="dialog"]').first();
-      const modalExists = await modal.count() > 0;
-      const scope = modalExists ? modal : this.page;
+      const scope = this.getModalScope();
 
       const labels = scope.locator('label');
       const count = await labels.count();
@@ -435,9 +512,7 @@ export class LinkedInApplyFlow {
 
   private async trySelectRadios(): Promise<void> {
     try {
-      const modal = this.page.locator('[class*="artdeco-modal"], [role="dialog"]').first();
-      const modalExists = await modal.count() > 0;
-      const scope = modalExists ? modal : this.page;
+      const scope = this.getModalScope();
 
       // Strategy 1: fieldset-based groups (standard HTML)
       const fieldsets = scope.locator('fieldset');
@@ -458,7 +533,10 @@ export class LinkedInApplyFlow {
 
       // Strategy 2: group radios by name attribute (LinkedIn often uses divs, not fieldsets)
       const radioGroups = await this.page.evaluate(() => {
-        const modal = document.querySelector('[role="dialog"]') ?? document.querySelector('[class*="artdeco-modal"]');
+        const modal = document.querySelector('[role="dialog"]')
+          ?? document.querySelector('[class*="artdeco-modal"]')
+          ?? document.querySelector('[class*="jobs-easy-apply"]')
+          ?? document.querySelector('[class*="easy-apply"]');
         const root = modal ?? document;
         const radios = Array.from(root.querySelectorAll('input[type="radio"]'));
         const names = new Set(radios.map(r => r.getAttribute('name')).filter(Boolean));
@@ -547,9 +625,7 @@ export class LinkedInApplyFlow {
 
   private async tryCheckBoxes(): Promise<void> {
     try {
-      const modal = this.page.locator('[class*="artdeco-modal"], [role="dialog"]').first();
-      const modalExists = await modal.count() > 0;
-      const scope = modalExists ? modal : this.page;
+      const scope = this.getModalScope();
 
       const checkboxes = scope.locator('input[type="checkbox"]');
       const count = await checkboxes.count();
@@ -675,8 +751,8 @@ export class LinkedInApplyFlow {
   }
 
   private async isModalClosed(): Promise<boolean> {
-    const modalVisible = await this.page.locator('div[class*="artdeco-modal"], [role="dialog"]')
-      .first().isVisible({ timeout: 1000 }).catch(() => false);
+    const modalVisible = await this.getModalScope()
+      .isVisible({ timeout: 1000 }).catch(() => false);
     return !modalVisible;
   }
 
