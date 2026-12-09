@@ -361,9 +361,9 @@ export class LinkedInApplyFlow {
       '[role="dialog"]',
       '[class*="artdeco-modal"]',
       '[class*="jobs-easy-apply-modal"]',
+      '[class*="jobs-easy-apply"]',
       '[class*="easy-apply"]',
       '.artdeco-modal-overlay .artdeco-modal',
-      'div[class*="modal"][class*="overlay"] div[class*="modal"]',
     ];
     for (const sel of selectors) {
       const loc = this.page.locator(sel).first();
@@ -372,10 +372,11 @@ export class LinkedInApplyFlow {
         return loc;
       }
     }
-    // Fallback: check if any visible container has "Apply to" header text
+    // Fallback: find the "Apply to" header and walk up to find the topmost positioned container
     const applyHeader = this.page.locator('h2, h3').filter({ hasText: /Apply to/i }).first();
     if (await applyHeader.isVisible({ timeout: 1000 }).catch(() => false)) {
-      const container = applyHeader.locator('xpath=ancestor::div[contains(@class,"modal") or contains(@class,"overlay") or contains(@class,"dialog")]').first();
+      // Walk up to the first ancestor that looks like a modal overlay
+      const container = applyHeader.locator('xpath=ancestor::div[last()-1]');
       if (await container.isVisible({ timeout: 500 }).catch(() => false)) {
         logger.debug('Modal found via "Apply to" header ancestor');
         return container;
@@ -385,8 +386,21 @@ export class LinkedInApplyFlow {
   }
 
   private getModalScope(): ReturnType<Page['locator']> {
-    // Broad selector — tries all known modal patterns
+    // Broad selector — tries all known modal patterns; falls back to page
     return this.page.locator('[role="dialog"], [class*="artdeco-modal"], [class*="jobs-easy-apply"], [class*="easy-apply"]').first();
+  }
+
+  private async getModalScopeResolved(): Promise<ReturnType<Page['locator']>> {
+    const standard = this.getModalScope();
+    if (await standard.isVisible({ timeout: 500 }).catch(() => false)) return standard;
+
+    // Fallback: use the "Apply to" header's outermost div ancestor
+    const applyHeader = this.page.locator('h2, h3').filter({ hasText: /Apply to/i }).first();
+    if (await applyHeader.isVisible({ timeout: 500 }).catch(() => false)) {
+      const container = applyHeader.locator('xpath=ancestor::div[last()-1]');
+      if (await container.isVisible({ timeout: 500 }).catch(() => false)) return container;
+    }
+    return this.page.locator('body');
   }
 
   private async logFormState(step: number): Promise<void> {
@@ -422,9 +436,7 @@ export class LinkedInApplyFlow {
 
   private async tryUploadResume(resumePath: string): Promise<void> {
     try {
-      const scope = this.getModalScope();
-      const modalExists = await scope.isVisible({ timeout: 500 }).catch(() => false);
-      if (!modalExists) return;
+      const scope = await this.getModalScopeResolved();
 
       // Skip if a resume is already shown (LinkedIn displays filename when one is attached)
       const resumeLabel = scope.locator('[class*="jobs-document-upload"] span, [class*="resume"] span');
@@ -450,7 +462,7 @@ export class LinkedInApplyFlow {
 
   private async tryFillFields(): Promise<void> {
     try {
-      const scope = this.getModalScope();
+      const scope = await this.getModalScopeResolved();
 
       const labels = scope.locator('label');
       const count = await labels.count();
@@ -512,7 +524,7 @@ export class LinkedInApplyFlow {
 
   private async trySelectRadios(): Promise<void> {
     try {
-      const scope = this.getModalScope();
+      const scope = await this.getModalScopeResolved();
 
       // Strategy 1: fieldset-based groups (standard HTML)
       const fieldsets = scope.locator('fieldset');
@@ -625,7 +637,7 @@ export class LinkedInApplyFlow {
 
   private async tryCheckBoxes(): Promise<void> {
     try {
-      const scope = this.getModalScope();
+      const scope = await this.getModalScopeResolved();
 
       const checkboxes = scope.locator('input[type="checkbox"]');
       const count = await checkboxes.count();
@@ -751,9 +763,13 @@ export class LinkedInApplyFlow {
   }
 
   private async isModalClosed(): Promise<boolean> {
-    const modalVisible = await this.getModalScope()
+    const standardVisible = await this.getModalScope()
       .isVisible({ timeout: 1000 }).catch(() => false);
-    return !modalVisible;
+    if (standardVisible) return false;
+    // Also check for "Apply to" header which may be in a non-standard modal
+    const headerVisible = await this.page.locator('h2, h3').filter({ hasText: /Apply to/i })
+      .first().isVisible({ timeout: 500 }).catch(() => false);
+    return !headerVisible;
   }
 
   private async dismissModal(): Promise<void> {
