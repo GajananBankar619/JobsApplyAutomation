@@ -20,6 +20,7 @@ export interface LinkedInApplyResult {
 }
 
 // Dropdown questions -> option text to select (partial match on option text)
+// For CTC fields, use numeric lakhs value — matchDropdown handles range matching
 const DROPDOWN_ANSWERS: Record<string, string> = {
   'current ctc': '11',
   'current annual': '11',
@@ -36,6 +37,9 @@ const DROPDOWN_ANSWERS: Record<string, string> = {
   'language': 'english',
   'fluency': 'professional',
 };
+
+// Keywords that signal a dropdown contains numeric salary ranges (Indian format)
+const CTC_KEYWORDS = ['ctc', 'salary', 'annual', 'compensation', 'package'];
 
 // Radio questions -> which option to click (Yes/No)
 const RADIO_ANSWERS: Record<string, string> = {
@@ -178,7 +182,7 @@ export class LinkedInApplyFlow {
   }
 
   private async handleEasyApplyForm(resumePath: string): Promise<boolean> {
-    const maxSteps = 12;
+    const maxSteps = 15;
 
     for (let step = 0; step < maxSteps; step++) {
       await delay(1500 + Math.random() * 1000);
@@ -385,11 +389,13 @@ export class LinkedInApplyFlow {
           const answer = this.matchDropdown(labelText);
           if (answer) {
             const options = await input.locator('option').allTextContents();
-            const matchOption = options.find(o => o.toLowerCase().includes(answer.toLowerCase()));
+            const matchOption = this.findBestOption(options, answer, labelText);
             if (matchOption) {
               await input.selectOption({ label: matchOption.trim() });
               logger.debug(`Dropdown "${labelText.slice(0, 40)}" -> "${matchOption.trim()}"`);
               await delay(500);
+            } else {
+              logger.debug(`Dropdown "${labelText.slice(0, 40)}": no option matches "${answer}" in [${options.slice(0, 5).join(', ')}]`);
             }
           }
           continue;
@@ -421,30 +427,107 @@ export class LinkedInApplyFlow {
       const modalExists = await modal.count() > 0;
       const scope = modalExists ? modal : this.page;
 
+      // Strategy 1: fieldset-based groups (standard HTML)
       const fieldsets = scope.locator('fieldset');
-      const count = await fieldsets.count();
-
-      for (let i = 0; i < count; i++) {
+      const fsCount = await fieldsets.count();
+      for (let i = 0; i < fsCount; i++) {
         const fieldset = fieldsets.nth(i);
         const legendText = (await fieldset.locator('legend, span').first().textContent() ?? '').toLowerCase().trim();
         if (!legendText) continue;
-
-        const isChecked = await fieldset.locator('input[type="radio"]:checked').count() > 0;
-        if (isChecked) continue;
+        if (await fieldset.locator('input[type="radio"]:checked').count() > 0) continue;
 
         const answer = this.matchRadio(legendText);
         if (answer) {
-          const radioLabel = fieldset.locator('label').filter({ hasText: new RegExp(`^${answer}$`, 'i') }).first();
-          if (await radioLabel.isVisible({ timeout: 500 }).catch(() => false)) {
-            await radioLabel.scrollIntoViewIfNeeded();
-            await radioLabel.click();
-            logger.debug(`Radio "${legendText.slice(0, 40)}" -> "${answer}"`);
-            await delay(400);
+          await this.clickRadioInContainer(fieldset, answer, legendText);
+        }
+      }
+
+      // Strategy 2: group radios by name attribute (LinkedIn often uses divs, not fieldsets)
+      const radioGroups = await this.page.evaluate(() => {
+        const modal = document.querySelector('[role="dialog"]') ?? document.querySelector('[class*="artdeco-modal"]');
+        const root = modal ?? document;
+        const radios = Array.from(root.querySelectorAll('input[type="radio"]'));
+        const names = new Set(radios.map(r => r.getAttribute('name')).filter(Boolean));
+        return Array.from(names) as string[];
+      });
+
+      for (const groupName of radioGroups) {
+        const escapedName = groupName.replace(/([^\w-])/g, '\\$1');
+        const firstRadio = scope.locator(`input[type="radio"][name="${escapedName}"]`).first();
+        const isChecked = await scope.locator(`input[type="radio"][name="${escapedName}"]:checked`).count() > 0;
+        if (isChecked) continue;
+
+        // Walk up from the first radio to find the question text
+        const questionText = await firstRadio.evaluate((el) => {
+          let container = el.parentElement;
+          for (let depth = 0; depth < 6 && container; depth++) {
+            const legend = container.querySelector('legend');
+            if (legend) return legend.textContent ?? '';
+            const span = container.querySelector('span[class*="label"], span[class*="question"]');
+            if (span) return span.textContent ?? '';
+            // LinkedIn wraps radio groups in a div with a preceding label/span
+            const prevSib = container.previousElementSibling;
+            if (prevSib && (prevSib.tagName === 'SPAN' || prevSib.tagName === 'LABEL')) {
+              return prevSib.textContent ?? '';
+            }
+            // Check for any heading-like text in the container's first text node
+            if (container.children.length > 1) {
+              const firstChild = container.children[0];
+              if (firstChild && firstChild.tagName !== 'INPUT' && firstChild.textContent) {
+                const text = firstChild.textContent.trim();
+                if (text.length > 5 && text.length < 200) return text;
+              }
+            }
+            container = container.parentElement;
           }
+          return '';
+        });
+
+        const questionLower = questionText.toLowerCase().trim();
+        if (!questionLower) continue;
+
+        const answer = this.matchRadio(questionLower);
+        if (answer) {
+          const groupContainer = scope.locator(`input[type="radio"][name="${escapedName}"]`).first().locator('xpath=ancestor::*[.//input[@type="radio"]][last()]');
+          await this.clickRadioInContainer(groupContainer.first(), answer, questionLower);
         }
       }
     } catch (err) {
       logger.debug(`Radio selection error: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+
+  private async clickRadioInContainer(container: ReturnType<Page['locator']>, answer: string, questionText: string): Promise<void> {
+    // Try label text match first
+    const radioLabel = container.locator('label').filter({ hasText: new RegExp(answer, 'i') }).first();
+    if (await radioLabel.isVisible({ timeout: 500 }).catch(() => false)) {
+      await radioLabel.scrollIntoViewIfNeeded();
+      await radioLabel.click();
+      logger.debug(`Radio "${questionText.slice(0, 40)}" -> "${answer}"`);
+      await delay(400);
+      return;
+    }
+    // Fallback: click the radio input whose sibling/label text matches
+    const radios = container.locator('input[type="radio"]');
+    const count = await radios.count();
+    for (let i = 0; i < count; i++) {
+      const radio = radios.nth(i);
+      const id = await radio.getAttribute('id') ?? '';
+      let labelText = '';
+      if (id) {
+        const escapedId = id.replace(/([^\w-])/g, '\\$1');
+        labelText = (await container.locator(`label[for="${escapedId}"]`).textContent().catch(() => '')) ?? '';
+      }
+      if (!labelText) {
+        labelText = (await radio.locator('xpath=..').textContent().catch(() => '')) ?? '';
+      }
+      if (labelText.toLowerCase().trim().includes(answer.toLowerCase())) {
+        await radio.scrollIntoViewIfNeeded().catch(() => {});
+        await radio.click({ force: true });
+        logger.debug(`Radio "${questionText.slice(0, 40)}" -> "${answer}" (input click)`);
+        await delay(400);
+        return;
+      }
     }
   }
 
@@ -462,24 +545,53 @@ export class LinkedInApplyFlow {
         const isChecked = await checkbox.isChecked().catch(() => false);
         if (isChecked) continue;
 
-        // Find associated label text
-        const cbId = await checkbox.getAttribute('id') ?? '';
-        let labelText = '';
-        if (cbId) {
-          const escapedId = cbId.replace(/([^\w-])/g, '\\$1');
-          labelText = (await scope.locator(`label[for="${escapedId}"]`).textContent().catch(() => '')) ?? '';
-        }
-        if (!labelText) {
-          labelText = (await checkbox.locator('xpath=..').textContent().catch(() => '')) ?? '';
-        }
+        // Gather label text from multiple sources
+        const labelText = await checkbox.evaluate((el) => {
+          const id = el.id;
+          // Source 1: label[for=id]
+          if (id) {
+            const label = document.querySelector(`label[for="${CSS.escape(id)}"]`);
+            if (label?.textContent?.trim()) return label.textContent.trim();
+          }
+          // Source 2: wrapping label element
+          const parentLabel = el.closest('label');
+          if (parentLabel?.textContent?.trim()) return parentLabel.textContent.trim();
+          // Source 3: adjacent sibling text (span, label)
+          const next = el.nextElementSibling;
+          if (next?.textContent?.trim()) return next.textContent.trim();
+          // Source 4: parent container text (minus the checkbox itself)
+          const parent = el.parentElement;
+          if (parent) {
+            const clone = parent.cloneNode(true) as HTMLElement;
+            clone.querySelectorAll('input').forEach(inp => inp.remove());
+            const text = clone.textContent?.trim();
+            if (text) return text;
+          }
+          // Source 5: walk up to find any descriptive text
+          let container = el.parentElement?.parentElement;
+          for (let depth = 0; depth < 3 && container; depth++) {
+            const spans = container.querySelectorAll('span, p');
+            for (const span of Array.from(spans)) {
+              const t = span.textContent?.trim();
+              if (t && t.length > 2 && t.length < 200) return t;
+            }
+            container = container.parentElement;
+          }
+          return '';
+        });
+
         const labelLower = labelText.toLowerCase();
 
-        // Check if this looks like a consent/agreement checkbox
         const shouldCheck = CHECKBOX_AUTO_CHECK.some(kw => labelLower.includes(kw)) || labelLower.length === 0;
         if (shouldCheck) {
           await checkbox.scrollIntoViewIfNeeded().catch(() => {});
-          await checkbox.check().catch(() => {});
-          logger.debug(`Checkbox checked: "${labelText.trim().slice(0, 40) || '(unlabeled)'}"`);
+          // Use click on the label or checkbox — check() can fail if the input is hidden
+          try {
+            await checkbox.check({ force: true });
+          } catch {
+            await checkbox.click({ force: true }).catch(() => {});
+          }
+          logger.debug(`Checkbox checked: "${labelText.slice(0, 40) || '(unlabeled)'}"`);
           await delay(300);
         }
       }
@@ -493,6 +605,45 @@ export class LinkedInApplyFlow {
       if (labelText.includes(keyword)) return answer;
     }
     return null;
+  }
+
+  private findBestOption(options: string[], answer: string, labelText: string): string | null {
+    // Direct partial match first
+    const directMatch = options.find(o => o.toLowerCase().includes(answer.toLowerCase()));
+    if (directMatch) return directMatch;
+
+    // For CTC/salary fields with numeric answers, try range matching
+    const isCTC = CTC_KEYWORDS.some(kw => labelText.includes(kw));
+    const targetLakhs = parseFloat(answer);
+    if (!isCTC || isNaN(targetLakhs)) return null;
+
+    const targetRupees = targetLakhs * 100000;
+    for (const option of options) {
+      // Parse Indian format ranges: "15,00,000 to 20,00,000" or "15,00,000 - 20,00,000"
+      const nums = option.replace(/,/g, '').match(/(\d+)/g);
+      if (!nums || nums.length < 2) continue;
+      const low = parseInt(nums[0], 10);
+      const high = parseInt(nums[1], 10);
+      if (low <= targetRupees && targetRupees <= high) {
+        return option;
+      }
+    }
+
+    // If no range contains the target exactly, pick the closest range
+    let bestOption: string | null = null;
+    let bestDistance = Infinity;
+    for (const option of options) {
+      const nums = option.replace(/,/g, '').match(/(\d+)/g);
+      if (!nums || nums.length < 1) continue;
+      const optVal = parseInt(nums[0], 10);
+      if (optVal === 0 || isNaN(optVal)) continue;
+      const dist = Math.abs(optVal - targetRupees);
+      if (dist < bestDistance) {
+        bestDistance = dist;
+        bestOption = option;
+      }
+    }
+    return bestOption;
   }
 
   private matchRadio(questionText: string): string | null {

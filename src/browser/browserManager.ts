@@ -42,7 +42,7 @@ export class BrowserManager {
 
     this.context = await this.browser.newContext({
       userAgent: getRandomUserAgent(),
-      viewport: viewport ?? { width: 1920, height: 1080 },
+      viewport: viewport ?? { width: 1366, height: 768 },
       locale: 'en-IN',
       timezoneId: 'Asia/Kolkata',
       storageState: storageState,

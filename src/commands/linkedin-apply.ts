@@ -72,10 +72,19 @@ export async function linkedinApply(options: LinkedInApplyOptions): Promise<void
         const bodyLen = await checkPage.locator('body').evaluate(el => (el as HTMLElement).innerText?.length ?? 0);
         if (bodyLen > 200) break;
       }
-      const isLoggedIn = await checkPage.locator(LINKEDIN_SELECTORS.login.loggedInIndicator)
-        .first().isVisible({ timeout: 5000 }).catch(() => false);
+      const currentUrl = checkPage.url();
+      logger.debug(`Session check URL: ${currentUrl}`);
+
+      // If we're on the feed or any non-login page, the session is valid
+      const isOnLoginPage = currentUrl.includes('/login') || currentUrl.includes('/checkpoint');
+      const isLoggedIn = !isOnLoginPage && (
+        await checkPage.locator(LINKEDIN_SELECTORS.login.loggedInIndicator)
+          .first().isVisible({ timeout: 5000 }).catch(() => false) ||
+        await checkPage.locator('nav, .global-nav').first().isVisible({ timeout: 2000 }).catch(() => false)
+      );
+
       if (!isLoggedIn) {
-        logger.error('LinkedIn session expired. Run "auth login --site linkedin" to refresh.');
+        logger.error(`LinkedIn session expired (landed on: ${currentUrl}). Run "auth login --site linkedin" to refresh.`);
         await checkPage.close();
         await browserManager.close();
         return;
