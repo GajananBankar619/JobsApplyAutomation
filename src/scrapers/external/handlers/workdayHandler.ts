@@ -26,7 +26,11 @@ export class WorkdayHandler implements ATSHandler {
       }
 
       // Step 2: Handle "Apply Manually" / sign-in bypass
-      await this.bypassSignIn(page);
+      const needsAccount = await this.bypassSignIn(page);
+      if (needsAccount) {
+        logger.warn('Workday: requires account creation — cannot automate');
+        return { success: false, platform: 'workday', error: 'Workday requires account creation' };
+      }
       await delay(2000);
 
       // Step 3: Fill the application form
@@ -120,7 +124,7 @@ export class WorkdayHandler implements ATSHandler {
     return false;
   }
 
-  private async bypassSignIn(page: Page): Promise<void> {
+  private async bypassSignIn(page: Page): Promise<boolean> {
     // Look for "Apply Manually", "Apply without account", or "Use my resume" links
     const bypassTexts = [
       'apply manually',
@@ -135,9 +139,22 @@ export class WorkdayHandler implements ATSHandler {
         await link.click();
         logger.debug(`Workday: clicked "${text}" bypass`);
         await delay(2000);
-        return;
+        return false;
       }
     }
+
+    // Check if we're stuck on a "Create Account" or "Sign In" page
+    const createAccount = page.locator('h2, h3, div').filter({ hasText: /create account/i }).first();
+    const signInPage = page.locator('h2, h3, div').filter({ hasText: /sign in/i }).first();
+    const passwordField = page.locator('input[type="password"]').first();
+    if (await passwordField.isVisible({ timeout: 2000 }).catch(() => false)) {
+      if (await createAccount.isVisible({ timeout: 500 }).catch(() => false) ||
+          await signInPage.isVisible({ timeout: 500 }).catch(() => false)) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   private async fillByAutomationId(page: Page, automationId: string, value: string): Promise<number> {

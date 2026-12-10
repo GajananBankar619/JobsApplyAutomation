@@ -49,21 +49,48 @@ export class ExternalApplyFlow {
       const platform = await detectATS(targetPage);
       logger.info(`Detected ATS platform: ${platform}`);
 
+      // Track pages before handler runs so we can detect new tabs it opens
+      const pagesBefore = this.context.pages().length;
+
       // Delegate to the matching handler
       const handler = this.getHandler(platform);
-      const result = await handler.fillApplication(targetPage, this.applicantData, resumePath);
+      let result = await handler.fillApplication(targetPage, this.applicantData, resumePath);
 
-      // Take a screenshot regardless of outcome
-      await this.takeScreenshot(targetPage, jobId, result.success ? 'external_success' : 'external_fail');
+      // If the handler failed and new tabs appeared (multi-hop: job page -> ATS form),
+      // re-detect ATS on the newest tab and try again with the correct handler
+      if (!result.success) {
+        const pagesNow = this.context.pages();
+        if (pagesNow.length > pagesBefore) {
+          const newestPage = pagesNow[pagesNow.length - 1];
+          const hopUrl = newestPage.url();
+          logger.info(`Multi-hop detected: new tab at ${hopUrl.slice(0, 100)}`);
 
-      // Close the external tab if it's separate from the original page
-      const pages = this.context.pages();
-      if (pages.length > 1 && targetPage !== pages[0]) {
-        await targetPage.close().catch(() => {});
-        logger.debug('Closed external apply tab');
+          await newestPage.waitForLoadState('domcontentloaded', { timeout: 15000 }).catch(() => {});
+          await delay(2000);
+
+          const hopPlatform = await detectATS(newestPage);
+          logger.info(`Re-detected ATS on hop: ${hopPlatform}`);
+
+          const hopHandler = this.getHandler(hopPlatform);
+          result = await hopHandler.fillApplication(newestPage, this.applicantData, resumePath);
+          result.platform = hopPlatform;
+
+          await this.takeScreenshot(newestPage, jobId, result.success ? 'external_success' : 'external_fail');
+        } else {
+          await this.takeScreenshot(targetPage, jobId, 'external_fail');
+        }
+      } else {
+        await this.takeScreenshot(targetPage, jobId, 'external_success');
       }
 
-      return { ...result, platform };
+      // Close all extra tabs
+      const allPages = this.context.pages();
+      for (let i = allPages.length - 1; i >= 1; i--) {
+        await allPages[i].close().catch(() => {});
+      }
+      if (allPages.length > 1) logger.debug('Closed external apply tabs');
+
+      return { ...result, platform: result.platform ?? platform };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       logger.error(`External apply flow error: ${message}`);
@@ -72,6 +99,9 @@ export class ExternalApplyFlow {
   }
 
   private async clickAndCapturePage(applyButton: ReturnType<Page['locator']>): Promise<Page | null> {
+    // Grab the page the button lives on so we can detect same-page navigation
+    const sourcePage = applyButton.page();
+
     try {
       await applyButton.scrollIntoViewIfNeeded().catch(() => {});
       await delay(500);
@@ -90,21 +120,17 @@ export class ExternalApplyFlow {
       // waitForEvent may timeout if the navigation happens on the same page
     }
 
-    // Fallback: the click may have navigated the current page instead of opening a new tab
-    // In that case, the apply button's page is now on the external site
-    const pages = this.context.pages();
-    const lastPage = pages[pages.length - 1];
-    await delay(2000);
-
-    // Check if URL changed to an external site
-    const url = lastPage.url();
-    if (!url.includes('linkedin.com')) {
-      logger.debug('External apply redirected in same page');
-      return lastPage;
+    // Fallback 1: wait for same-page navigation (some Apply buttons redirect in-place)
+    try {
+      await sourcePage.waitForURL((url) => !url.toString().includes('linkedin.com'), { timeout: 10000 });
+      logger.debug(`External apply redirected in same page to: ${sourcePage.url().slice(0, 80)}`);
+      return sourcePage;
+    } catch {
+      // URL didn't change away from LinkedIn — try other fallbacks
     }
 
-    // One more attempt: some Apply buttons use href with target="_blank"
-    // The new tab may have already opened before our listener
+    // Fallback 2: check all tabs for one that isn't LinkedIn
+    const pages = this.context.pages();
     if (pages.length > 1) {
       const externalPage = pages.find(p => !p.url().includes('linkedin.com'));
       if (externalPage) {

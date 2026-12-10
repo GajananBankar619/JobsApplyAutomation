@@ -78,8 +78,15 @@ export class GenericHandler implements ATSHandler {
       await page.waitForLoadState('domcontentloaded', { timeout: 15000 });
       await delay(2000);
 
+      // Dismiss cookie consent banners that block interaction
+      await this.dismissCookieConsent(page);
+
+      // If this is a job details page (not an application form), click the Apply button
+      // This may switch us to a new tab if the apply button opens one
+      const activePage = await this.clickSecondaryApply(page);
+
       // Fill text inputs
-      const inputs = page.locator('input[type="text"], input[type="email"], input[type="tel"], input[type="number"], input[type="url"], input:not([type]):not([type="hidden"]):not([type="radio"]):not([type="checkbox"]):not([type="file"]), textarea');
+      const inputs = activePage.locator('input[type="text"], input[type="email"], input[type="tel"], input[type="number"], input[type="url"], input:not([type]):not([type="hidden"]):not([type="radio"]):not([type="checkbox"]):not([type="file"]), textarea');
       const inputCount = await inputs.count();
 
       for (let i = 0; i < inputCount; i++) {
@@ -106,7 +113,7 @@ export class GenericHandler implements ATSHandler {
       }
 
       // Fill select dropdowns
-      const selects = page.locator('select');
+      const selects = activePage.locator('select');
       const selectCount = await selects.count();
       for (let i = 0; i < selectCount; i++) {
         const select = selects.nth(i);
@@ -135,7 +142,7 @@ export class GenericHandler implements ATSHandler {
       }
 
       // Upload resume to any file input
-      const fileInputs = page.locator('input[type="file"]');
+      const fileInputs = activePage.locator('input[type="file"]');
       const fileCount = await fileInputs.count();
       for (let i = 0; i < fileCount; i++) {
         try {
@@ -150,7 +157,7 @@ export class GenericHandler implements ATSHandler {
       }
 
       // Check agree/consent checkboxes
-      const checkboxes = page.locator('input[type="checkbox"]');
+      const checkboxes = activePage.locator('input[type="checkbox"]');
       const cbCount = await checkboxes.count();
       for (let i = 0; i < cbCount; i++) {
         const cb = checkboxes.nth(i);
@@ -166,7 +173,7 @@ export class GenericHandler implements ATSHandler {
       }
 
       // Try to click submit
-      const submitted = await this.trySubmit(page);
+      const submitted = await this.trySubmit(activePage);
 
       logger.info(`Generic handler: filled ${filledCount} fields, submit=${submitted}`);
       return {
@@ -179,6 +186,60 @@ export class GenericHandler implements ATSHandler {
       logger.error(`Generic handler error: ${message}`);
       return { success: false, platform: 'unknown', error: message };
     }
+  }
+
+  private async dismissCookieConsent(page: Page): Promise<void> {
+    const consentTexts = [
+      'accept all', 'accept cookies', 'accept all cookies', 'allow all',
+      'agree', 'i agree', 'got it', 'ok', 'allow',
+    ];
+    for (const text of consentTexts) {
+      const btn = page.locator('button, a').filter({ hasText: new RegExp(`^${text}$`, 'i') }).first();
+      if (await btn.isVisible({ timeout: 1000 }).catch(() => false)) {
+        await btn.click();
+        logger.debug(`Generic: dismissed cookie consent ("${text}")`);
+        await delay(1000);
+        return;
+      }
+    }
+  }
+
+  private async clickSecondaryApply(page: Page): Promise<Page> {
+    const applyTexts = [
+      'apply for this job', 'apply now', 'apply to this job',
+      'apply for this position', 'apply for job', 'apply for role',
+      'start application', 'begin application',
+      'apply to position', 'apply here',
+    ];
+    for (const text of applyTexts) {
+      const btn = page.locator('button, a').filter({ hasText: new RegExp(text, 'i') }).first();
+      if (await btn.isVisible({ timeout: 1500 }).catch(() => false)) {
+        // Track pages before click so we can detect new tabs
+        const pagesBefore = page.context().pages().length;
+
+        await btn.click();
+        logger.debug(`Generic: clicked secondary apply button ("${text}")`);
+        await delay(3000);
+
+        // Check if a new tab opened
+        const pagesAfter = page.context().pages();
+        if (pagesAfter.length > pagesBefore) {
+          const newTab = pagesAfter[pagesAfter.length - 1];
+          logger.debug(`Generic: secondary apply opened new tab: ${newTab.url().slice(0, 80)}`);
+          await newTab.waitForLoadState('domcontentloaded', { timeout: 15000 }).catch(() => {});
+          await delay(2000);
+          await this.dismissCookieConsent(newTab);
+          return newTab;
+        }
+
+        // Same-page navigation
+        await page.waitForLoadState('domcontentloaded', { timeout: 10000 }).catch(() => {});
+        await delay(1000);
+        await this.dismissCookieConsent(page);
+        return page;
+      }
+    }
+    return page;
   }
 
   private async getInputContext(input: ReturnType<Page['locator']>): Promise<string | null> {
