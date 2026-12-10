@@ -7,6 +7,8 @@ import { mkdir } from 'node:fs/promises';
 import { logger } from '../../utils/logger.js';
 import { delay } from '../../utils/rateLimit.js';
 import { resolveFromRoot } from '../../utils/fileHelpers.js';
+import { ExternalApplyFlow } from '../external/ExternalApplyFlow.js';
+import type { ApplicantData } from '../external/types.js';
 
 export interface LinkedInApplyResult {
   success: boolean;
@@ -179,7 +181,11 @@ export class LinkedInApplyFlow {
         const applyBtn = this.page.locator('button, a').filter({ hasText: /Apply/i }).first();
         const hasApply = await applyBtn.isVisible({ timeout: 2000 }).catch(() => false);
         if (hasApply) {
-          return { ...base, success: false, flowType: 'external', failReason: 'external_redirect' };
+          logger.info(`Job ${jobId}: no Easy Apply — trying external apply flow...`);
+          const externalResult = await this.handleExternalApply(
+            applyBtn, jobId, title, company, jobUrl, resumePath, dryRun,
+          );
+          return externalResult;
         }
         return { ...base, success: false, flowType: 'unknown', failReason: 'no_button' };
       }
@@ -969,6 +975,58 @@ export class LinkedInApplyFlow {
       if (labelText.includes(keyword)) return answer;
     }
     return null;
+  }
+
+  private async handleExternalApply(
+    applyBtn: ReturnType<Page['locator']>,
+    jobId: string,
+    title: string,
+    company: string,
+    jobUrl: string,
+    resumePath: string,
+    dryRun: boolean,
+  ): Promise<LinkedInApplyResult> {
+    const base = { jobId, title, company, url: jobUrl };
+
+    try {
+      const context = this.page.context();
+      const externalFlow = new ExternalApplyFlow(context, this.getApplicantData());
+      const result = await externalFlow.apply(applyBtn, jobId, resumePath, dryRun);
+
+      if (result.success) {
+        logger.success(`Job ${jobId}: external apply submitted (${result.platform})`);
+        return { ...base, success: true, flowType: 'external' };
+      }
+
+      logger.warn(`Job ${jobId}: external apply failed — ${result.error ?? 'unknown'}`);
+      return {
+        ...base,
+        success: false,
+        flowType: 'external',
+        failReason: 'external_form_error',
+        error: result.error,
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      logger.error(`Job ${jobId}: external apply exception — ${message}`);
+      return { ...base, success: false, flowType: 'external', failReason: 'external_error', error: message };
+    }
+  }
+
+  private getApplicantData(): ApplicantData {
+    return {
+      firstName: 'Gajanan',
+      lastName: 'Bankar',
+      email: TEXT_ANSWERS['email'],
+      phone: TEXT_ANSWERS['phone'],
+      city: TEXT_ANSWERS['city'],
+      linkedinUrl: 'https://' + TEXT_ANSWERS['linkedin'],
+      currentCTC: TEXT_ANSWERS['current ctc'],
+      expectedCTC: TEXT_ANSWERS['expected ctc'],
+      noticePeriod: TEXT_ANSWERS['notice period'],
+      experience: TEXT_ANSWERS['experience'],
+      summary: TEXT_ANSWERS['summary'],
+    };
   }
 
   private async isModalClosed(): Promise<boolean> {
