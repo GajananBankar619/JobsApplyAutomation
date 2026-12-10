@@ -9,6 +9,9 @@ import { delay } from '../../utils/rateLimit.js';
 import { resolveFromRoot } from '../../utils/fileHelpers.js';
 import { ExternalApplyFlow } from '../external/ExternalApplyFlow.js';
 import type { ApplicantData } from '../external/types.js';
+import { ApplicationStore } from '../../tracker/store.js';
+import { ApplicationStatus } from '../../tracker/types.js';
+import { loadConfig } from '../../config/configLoader.js';
 
 export interface LinkedInApplyResult {
   success: boolean;
@@ -153,6 +156,13 @@ export class LinkedInApplyFlow {
     this.currentJobId = jobId;
 
     try {
+      // Check if already applied to this job (prevents duplicate submissions)
+      const alreadyTracked = await this.isAlreadyApplied(jobId);
+      if (alreadyTracked) {
+        logger.info(`Job ${jobId}: already applied (tracked in store) — skipping.`);
+        return { ...base, success: false, flowType: 'unknown', failReason: 'already_applied' };
+      }
+
       logger.info(`Navigating to LinkedIn job ${jobId}...`);
       await this.page.goto(jobUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
 
@@ -977,6 +987,46 @@ export class LinkedInApplyFlow {
     return null;
   }
 
+  private async isAlreadyApplied(jobId: string): Promise<boolean> {
+    try {
+      const config = await loadConfig();
+      const store = new ApplicationStore(resolveFromRoot(config.paths.applicationsDb));
+      await store.load();
+      const record = await store.findByJobId(jobId);
+      return record?.status === ApplicationStatus.APPLIED;
+    } catch {
+      return false;
+    }
+  }
+
+  private async trackApplication(jobId: string, flowType: string, resumePath: string): Promise<void> {
+    try {
+      const config = await loadConfig();
+      const store = new ApplicationStore(resolveFromRoot(config.paths.applicationsDb));
+      await store.load();
+      const existing = await store.findByJobId(jobId);
+      if (existing) {
+        await store.update(existing.id, {
+          status: ApplicationStatus.APPLIED,
+          appliedAt: new Date().toISOString(),
+          applyFlowType: flowType,
+          resumeUsed: resumePath,
+        });
+      } else {
+        await store.add({
+          jobId,
+          source: 'linkedin',
+          status: ApplicationStatus.APPLIED,
+          appliedAt: new Date().toISOString(),
+          applyFlowType: flowType,
+          resumeUsed: resumePath,
+        });
+      }
+    } catch (err) {
+      logger.debug(`Failed to track application: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+
   private async handleExternalApply(
     applyBtn: ReturnType<Page['locator']>,
     jobId: string,
@@ -995,6 +1045,7 @@ export class LinkedInApplyFlow {
 
       if (result.success) {
         logger.success(`Job ${jobId}: external apply submitted (${result.platform})`);
+        await this.trackApplication(jobId, 'external', resumePath);
         return { ...base, success: true, flowType: 'external' };
       }
 
