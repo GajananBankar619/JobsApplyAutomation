@@ -1,9 +1,9 @@
 {
   "header": {
     "name": "Gajanan Bankar",
-    "phone": "+91-8605520825",
-    "email": "gajananbankar1999@gmail.com",
-    "linkedin": "linkedin.com/in/gajanan-bankar-219237179"
+    "phone": "",
+    "email": "",
+    "linkedin": ""
   },
   "summary": "Automation Test Engineer with 6+ years of experience building and maintaining Playwright-based test frameworks in TypeScript for large-scale enterprise applications. Specialize in cross-browser UI automation, API test suites (REST Assured, Postman), and CI/CD pipeline integration with Jenkins. Track record of reducing regression cycles, improving release confidence, and mentoring teams on modern automation practices in Agile environments.",
   "skills": [

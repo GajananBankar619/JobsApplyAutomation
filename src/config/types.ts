@@ -3,6 +3,12 @@
 
 export interface UserConfig {
   name: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  linkedinUrl: string;
+  city: string;
   experienceYears: number;
   primarySkills: string[];
   secondarySkills: string[];
@@ -38,6 +44,7 @@ export interface ApplyConfig {
   dryRunDefault: boolean;
   skipExternalRedirects: boolean;
   uploadTailoredResume: boolean;
+  useDirectApi: boolean;
 }
 
 export interface QuestionnaireConfig {

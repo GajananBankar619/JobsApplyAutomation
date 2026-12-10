@@ -49,6 +49,10 @@ export async function tailorResume(options: ResumeTailorOptions): Promise<void> 
   const raw = await readFile(dataPath, 'utf-8');
   const resumeData: ResumeData = JSON.parse(raw);
 
+  if (!resumeData.header.phone) resumeData.header.phone = '+91-' + config.user.phone;
+  if (!resumeData.header.email) resumeData.header.email = config.user.email;
+  if (!resumeData.header.linkedin) resumeData.header.linkedin = config.user.linkedinUrl.replace(/^https?:\/\//, '');
+
   const templatePath = resolveFromRoot(config.resume.htmlTemplatePath);
   const templateEngine = new TemplateEngine(templatePath);
   const pdfGenerator = new PdfGenerator();

@@ -2,6 +2,7 @@
 // ABOUTME: Opens pre-composed Gmail drafts in browser — user just attaches resume and sends.
 
 import { loadConfig } from '../config/configLoader.js';
+import type { AppConfig } from '../config/types.js';
 import { logger } from '../utils/logger.js';
 import { resolveFromRoot } from '../utils/fileHelpers.js';
 import { ApplicationStore } from '../tracker/store.js';
@@ -84,14 +85,16 @@ interface EmailJobData {
   jobId: string;
 }
 
-function generateEmail(job: EmailJobData): { subject: string; body: string } {
+function generateEmail(job: EmailJobData, config: AppConfig): { subject: string; body: string } {
+  const { user } = config;
+  const fullName = `${user.firstName} ${user.lastName}`;
   const hook = pickRelevantHook(job.matchedSkills, job.title);
   const closing = pickClosingHook(job.company);
   const skillsLine = job.matchedSkills.length > 0
     ? job.matchedSkills.map(s => s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, ' ')).join(', ')
     : 'Playwright, TypeScript, Selenium, REST Assured, Jenkins';
 
-  const subject = `${job.title} — Gajanan Bankar | 6+ Yrs Playwright & Test Automation`;
+  const subject = `${job.title} — ${fullName} | ${user.experienceYears}+ Yrs Playwright & Test Automation`;
 
   const body = [
     `Hi,`,
@@ -102,7 +105,7 @@ function generateEmail(job: EmailJobData): { subject: string; body: string } {
     ``,
     `Here is a quick snapshot of what I bring:`,
     ``,
-    `  - 6+ years building test automation frameworks for enterprise applications`,
+    `  - ${user.experienceYears}+ years building test automation frameworks for enterprise applications`,
     `  - Core stack: ${skillsLine}`,
     `  - Reduced CI pipeline feedback time by 40% through parallel Playwright execution`,
     `  - Achieved 75% regression automation coverage across multiple projects`,
@@ -114,10 +117,10 @@ function generateEmail(job: EmailJobData): { subject: string; body: string } {
     `I have attached my resume for your review. Happy to jump on a quick call at your convenience.`,
     ``,
     `Best regards,`,
-    `Gajanan Bankar`,
-    `+91 8605520825`,
-    `gajananbankar1999@gmail.com`,
-    `linkedin.com/in/gajanan-bankar-219237179`,
+    fullName,
+    `+91 ${user.phone}`,
+    user.email,
+    user.linkedinUrl.replace(/^https?:\/\//, ''),
   ].join('\n');
 
   return { subject, body };
@@ -234,7 +237,7 @@ export async function emailApply(options: EmailApplyOptions): Promise<void> {
 
   for (let i = 0; i < emailJobs.length; i++) {
     const job = emailJobs[i];
-    const { subject, body } = generateEmail(job);
+    const { subject, body } = generateEmail(job, config);
     const to = job.emails[0];
 
     sections.push([
@@ -263,7 +266,8 @@ export async function emailApply(options: EmailApplyOptions): Promise<void> {
       }
 
       logger.info(`  Sending to ${to} — ${job.title} at ${job.company}...`);
-      const sent = await sendEmail({ to, subject, body, resumePath });
+      const senderName = `${config.user.firstName} ${config.user.lastName}`;
+      const sent = await sendEmail({ to, subject, body, resumePath, senderName });
       if (sent) {
         sentCount++;
         sections[sections.length - 1] += `Status:    SENT\n`;

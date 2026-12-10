@@ -2,10 +2,17 @@
 // ABOUTME: Pre-filled with Gajanan Bankar's profile, skills, and sensible automation defaults.
 
 import type { AppConfig } from "./types.js";
+import { env } from "../utils/envLoader.js";
 
 export const DEFAULT_CONFIG: AppConfig = {
   user: {
     name: "Gajanan Bankar",
+    firstName: env("USER_FIRST_NAME") || "Gajanan",
+    lastName: env("USER_LAST_NAME") || "Bankar",
+    email: env("USER_EMAIL"),
+    phone: env("USER_PHONE"),
+    linkedinUrl: env("USER_LINKEDIN_URL"),
+    city: env("USER_CITY") || "Nagpur",
     experienceYears: 6,
     primarySkills: [
       "playwright",
@@ -69,6 +76,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     dryRunDefault: true,
     skipExternalRedirects: true,
     uploadTailoredResume: true,
+    useDirectApi: true,
   },
 
   questionnaire: {
