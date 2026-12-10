@@ -6,11 +6,16 @@ import { NAUKRI_SELECTORS } from './selectors.js';
 import { retryAction } from '../../browser/retryHelper.js';
 import { logger } from '../../utils/logger.js';
 import { delay } from '../../utils/rateLimit.js';
+import { ExternalApplyFlow } from '../external/ExternalApplyFlow.js';
+import type { ApplicantData } from '../external/types.js';
+import { loadConfig } from '../../config/configLoader.js';
+import { NaukriDirectApply } from './NaukriDirectApply.js';
 
 export enum ApplyFlowType {
   EASY_APPLY = 'easy_apply',
   CHATBOT_QUESTIONNAIRE = 'chatbot',
   EXTERNAL_REDIRECT = 'external',
+  DIRECT_API = 'direct_api',
 }
 
 export interface ApplyResult {
@@ -31,11 +36,15 @@ export interface ApplyOptions {
 
 export class NaukriApplyFlow {
   private originalHost: string = '';
+  private directApply: NaukriDirectApply;
 
   constructor(
     private page: Page,
     private questionnairePatterns: Record<string, string>,
-  ) {}
+  ) {
+    this.directApply = new NaukriDirectApply(page, questionnairePatterns);
+    this.directApply.startTokenCapture();
+  }
 
   async apply(jobUrl: string, jobId: string, options: ApplyOptions): Promise<ApplyResult> {
     try {
@@ -57,28 +66,43 @@ export class NaukriApplyFlow {
         return { success: false, flowType: ApplyFlowType.EASY_APPLY, jobId, skipped: true, skipReason: 'already_applied' };
       }
 
-      const applyButton = await this.findApplyButton();
-      if (!applyButton) {
+      const found = await this.findApplyButton();
+      if (!found) {
         logger.warn(`Job ${jobId}: apply button not found — skipping.`);
         return { success: false, flowType: ApplyFlowType.EASY_APPLY, jobId, skipped: true, skipReason: 'no_apply_button' };
       }
 
-      if (options.dryRun) {
-        logger.info(`[DRY RUN] Would click apply for job ${jobId}.`);
-        const flowType = ApplyFlowType.EASY_APPLY;
-        return { success: true, flowType, jobId };
+      if (found.isExternal) {
+        logger.info(`Job ${jobId}: company-site apply — trying external flow...`);
+        return await this.handleExternalApply(found.button, jobId, options);
       }
 
+      if (options.dryRun) {
+        logger.info(`[DRY RUN] Would click apply for job ${jobId}.`);
+        return { success: true, flowType: ApplyFlowType.DIRECT_API, jobId };
+      }
+
+      // Try direct API first — bypasses Neo chatbot entirely
+      const directResult = await this.directApply.apply(jobId);
+      if (directResult.success) {
+        logger.success(
+          `Job ${jobId}: direct API apply succeeded — ${directResult.message}` +
+            ` (${directResult.dailyApplied}/${directResult.dailyQuota} daily quota used)`,
+        );
+        return { success: true, flowType: ApplyFlowType.DIRECT_API, jobId };
+      }
+      logger.debug(`Job ${jobId}: direct API failed (${directResult.error}) — falling back to UI.`);
+
       logger.info(`Clicking apply for job ${jobId}...`);
-      await applyButton.click();
+      await found.button.click();
       await delay(2000 + Math.random() * 1000);
 
       const flowType = await this.detectFlowType();
       logger.info(`Detected apply flow: ${flowType}`);
 
       if (flowType === ApplyFlowType.EXTERNAL_REDIRECT) {
-        logger.warn(`Job ${jobId}: external redirect — skipping.`);
-        return { success: false, flowType, jobId, skipped: true, skipReason: 'external_redirect' };
+        logger.info(`Job ${jobId}: unexpected redirect — trying external flow...`);
+        return await this.handleExternalApply(null, jobId, options);
       }
 
       if (flowType === ApplyFlowType.CHATBOT_QUESTIONNAIRE) {
@@ -113,18 +137,18 @@ export class NaukriApplyFlow {
     }
   }
 
-  private async findApplyButton(): Promise<ElementHandle | null> {
-    // Check for external company-site button first
-    const companyBtn = await this.page.$(NAUKRI_SELECTORS.apply.companySiteButton);
-    if (companyBtn && await companyBtn.isVisible().catch(() => false)) {
-      logger.debug('Found company-site apply button — this is an external redirect.');
-      return null;
-    }
-
-    // Look for direct apply button
+  private async findApplyButton(): Promise<{ button: ElementHandle; isExternal: boolean } | null> {
+    // Look for direct apply button first
     const directBtn = await this.page.$(NAUKRI_SELECTORS.apply.directApplyButton);
     if (directBtn && await directBtn.isVisible().catch(() => false)) {
-      return directBtn;
+      return { button: directBtn, isExternal: false };
+    }
+
+    // Fall back to company-site button (external redirect)
+    const companyBtn = await this.page.$(NAUKRI_SELECTORS.apply.companySiteButton);
+    if (companyBtn && await companyBtn.isVisible().catch(() => false)) {
+      logger.debug('Found company-site apply button — external redirect.');
+      return { button: companyBtn, isExternal: true };
     }
 
     return null;
@@ -390,5 +414,110 @@ export class NaukriApplyFlow {
       }
     }
     return null;
+  }
+
+  private async handleExternalApply(
+    companyButton: ElementHandle | null,
+    jobId: string,
+    options: ApplyOptions,
+  ): Promise<ApplyResult> {
+    if (options.dryRun) {
+      logger.info(`[DRY RUN] Would try external apply for job ${jobId}.`);
+      return { success: true, flowType: ApplyFlowType.EXTERNAL_REDIRECT, jobId };
+    }
+
+    try {
+      const context = this.page.context();
+      const applicantData = await this.getApplicantData();
+      const externalFlow = new ExternalApplyFlow(context, applicantData);
+
+      if (companyButton) {
+        // Convert ElementHandle to a Locator for ExternalApplyFlow
+        const buttonText = (await companyButton.textContent())?.trim() ?? 'Apply';
+        const locator = this.page.locator(`button, a`).filter({ hasText: new RegExp(buttonText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') }).first();
+        const result = await externalFlow.apply(locator, jobId, options.resumePath ?? '', false, 'naukri.com');
+
+        if (result.success) {
+          logger.success(`Job ${jobId}: external apply submitted (${result.platform})`);
+          return { success: true, flowType: ApplyFlowType.EXTERNAL_REDIRECT, jobId };
+        }
+
+        logger.warn(`Job ${jobId}: external apply failed — ${result.error ?? 'unknown'}`);
+        return { success: false, flowType: ApplyFlowType.EXTERNAL_REDIRECT, jobId, error: result.error };
+      }
+
+      // Already redirected (detected via URL change) — the page is on the external site
+      const pages = context.pages();
+      const externalPage = pages.find(p => !p.url().includes('naukri.com'));
+      if (externalPage) {
+        // Use a dummy locator; the page is already there
+        logger.info(`External redirect URL: ${externalPage.url().slice(0, 100)}`);
+        const { detectATS } = await import('../external/atsDetector.js');
+        const platform = await detectATS(externalPage);
+        logger.info(`Detected ATS platform: ${platform}`);
+
+        const { GenericHandler } = await import('../external/handlers/genericHandler.js');
+        const { WorkdayHandler } = await import('../external/handlers/workdayHandler.js');
+        const { GreenhouseHandler } = await import('../external/handlers/greenhouseHandler.js');
+        const { LeverHandler } = await import('../external/handlers/leverHandler.js');
+
+        const handler = platform === 'workday' ? new WorkdayHandler()
+          : platform === 'greenhouse' ? new GreenhouseHandler()
+          : platform === 'lever' ? new LeverHandler()
+          : new GenericHandler();
+
+        const result = await handler.fillApplication(externalPage, applicantData, options.resumePath ?? '');
+
+        // Close extra tabs
+        for (let i = pages.length - 1; i >= 1; i--) {
+          await pages[i].close().catch(() => {});
+        }
+
+        if (result.success) {
+          logger.success(`Job ${jobId}: external apply submitted (${platform})`);
+          return { success: true, flowType: ApplyFlowType.EXTERNAL_REDIRECT, jobId };
+        }
+
+        logger.warn(`Job ${jobId}: external apply failed — ${result.error ?? 'unknown'}`);
+        return { success: false, flowType: ApplyFlowType.EXTERNAL_REDIRECT, jobId, error: result.error };
+      }
+
+      logger.warn(`Job ${jobId}: external redirect detected but no external page found.`);
+      return { success: false, flowType: ApplyFlowType.EXTERNAL_REDIRECT, jobId, skipped: true, skipReason: 'external_redirect' };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      logger.error(`Job ${jobId}: external apply exception — ${message}`);
+      return { success: false, flowType: ApplyFlowType.EXTERNAL_REDIRECT, jobId, error: message };
+    }
+  }
+
+  private async getApplicantData(): Promise<ApplicantData> {
+    const config = await loadConfig();
+    const patterns = config.questionnaire.patterns;
+
+    const matchPattern = (keyword: string): string => {
+      for (const [pattern, answer] of Object.entries(patterns)) {
+        try {
+          if (new RegExp(pattern, 'i').test(keyword)) return answer;
+        } catch {
+          if (pattern.toLowerCase().includes(keyword.toLowerCase())) return answer;
+        }
+      }
+      return '';
+    };
+
+    return {
+      firstName: config.user.firstName,
+      lastName: config.user.lastName,
+      email: config.user.email,
+      phone: config.user.phone,
+      city: config.user.city,
+      linkedinUrl: config.user.linkedinUrl,
+      currentCTC: matchPattern('current ctc') || '11 LPA',
+      expectedCTC: matchPattern('expected ctc') || '17 LPA',
+      noticePeriod: matchPattern('notice period') || '30 days',
+      experience: matchPattern('total experience') || '6 years',
+      summary: 'Automation Test Engineer with 6+ years experience in Playwright, Selenium, TypeScript',
+    };
   }
 }

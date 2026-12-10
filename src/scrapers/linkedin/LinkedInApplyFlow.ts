@@ -12,6 +12,7 @@ import type { ApplicantData } from '../external/types.js';
 import { ApplicationStore } from '../../tracker/store.js';
 import { ApplicationStatus } from '../../tracker/types.js';
 import { loadConfig } from '../../config/configLoader.js';
+import { env } from '../../utils/envLoader.js';
 
 export interface LinkedInApplyResult {
   success: boolean;
@@ -98,16 +99,16 @@ const TEXT_ANSWERS: Record<string, string> = {
   'experience': '6',
   'total experience': '6',
   'year': '6',
-  'city': 'Nagpur',
-  'location': 'Nagpur',
-  'phone': '8605520825',
-  'mobile': '8605520825',
-  'email': 'gajananbankar1999@gmail.com',
-  'linkedin': 'linkedin.com/in/gajanan-bankar-219237179',
-  'website': 'linkedin.com/in/gajanan-bankar-219237179',
+  'city': env('USER_CITY') || 'Nagpur',
+  'location': env('USER_CITY') || 'Nagpur',
+  'phone': env('USER_PHONE'),
+  'mobile': env('USER_PHONE'),
+  'email': env('USER_EMAIL'),
+  'linkedin': env('USER_LINKEDIN_URL').replace(/^https?:\/\//, ''),
+  'website': env('USER_LINKEDIN_URL').replace(/^https?:\/\//, ''),
   'summary': 'Automation Test Engineer with 6+ years experience in Playwright, Selenium, TypeScript',
   'headline': 'Senior Test Automation Engineer',
-  'address': 'Nagpur, Maharashtra',
+  'address': (env('USER_CITY') || 'Nagpur') + ', Maharashtra',
   'zip': '440001',
   'pincode': '440001',
   'postal': '440001',
@@ -1066,8 +1067,8 @@ export class LinkedInApplyFlow {
 
   private getApplicantData(): ApplicantData {
     return {
-      firstName: 'Gajanan',
-      lastName: 'Bankar',
+      firstName: env('USER_FIRST_NAME') || 'Gajanan',
+      lastName: env('USER_LAST_NAME') || 'Bankar',
       email: TEXT_ANSWERS['email'],
       phone: TEXT_ANSWERS['phone'],
       city: TEXT_ANSWERS['city'],

@@ -1,4 +1,4 @@
-// ABOUTME: Orchestrates external career site applications after clicking LinkedIn's "Apply" button.
+// ABOUTME: Orchestrates external career site applications from any job board (LinkedIn, Naukri, etc).
 // ABOUTME: Detects ATS platform, delegates to the matching handler, returns success/failure.
 
 import type { Page, BrowserContext } from 'playwright';
@@ -25,6 +25,7 @@ export class ExternalApplyFlow {
     jobId: string,
     resumePath: string,
     dryRun: boolean,
+    sourceHostname?: string,
   ): Promise<ATSFillResult> {
     if (dryRun) {
       logger.info(`[DRY RUN] Would click external Apply button for ${jobId}`);
@@ -34,7 +35,7 @@ export class ExternalApplyFlow {
     try {
       // Click the Apply button and wait for a new tab (popup) or navigation
       logger.info(`Clicking external Apply button for ${jobId}...`);
-      const targetPage = await this.clickAndCapturePage(applyButton);
+      const targetPage = await this.clickAndCapturePage(applyButton, sourceHostname);
       if (!targetPage) {
         return { success: false, platform: 'unknown', error: 'No page opened after clicking Apply' };
       }
@@ -98,9 +99,12 @@ export class ExternalApplyFlow {
     }
   }
 
-  private async clickAndCapturePage(applyButton: ReturnType<Page['locator']>): Promise<Page | null> {
-    // Grab the page the button lives on so we can detect same-page navigation
+  private async clickAndCapturePage(
+    applyButton: ReturnType<Page['locator']>,
+    sourceHostname?: string,
+  ): Promise<Page | null> {
     const sourcePage = applyButton.page();
+    const sourceHost = sourceHostname ?? new URL(sourcePage.url()).hostname;
 
     try {
       await applyButton.scrollIntoViewIfNeeded().catch(() => {});
@@ -122,17 +126,17 @@ export class ExternalApplyFlow {
 
     // Fallback 1: wait for same-page navigation (some Apply buttons redirect in-place)
     try {
-      await sourcePage.waitForURL((url) => !url.toString().includes('linkedin.com'), { timeout: 10000 });
+      await sourcePage.waitForURL((url) => !url.toString().includes(sourceHost), { timeout: 10000 });
       logger.debug(`External apply redirected in same page to: ${sourcePage.url().slice(0, 80)}`);
       return sourcePage;
     } catch {
-      // URL didn't change away from LinkedIn — try other fallbacks
+      // URL didn't change away from source — try other fallbacks
     }
 
-    // Fallback 2: check all tabs for one that isn't LinkedIn
+    // Fallback 2: check all tabs for one that isn't the source site
     const pages = this.context.pages();
     if (pages.length > 1) {
-      const externalPage = pages.find(p => !p.url().includes('linkedin.com'));
+      const externalPage = pages.find(p => !p.url().includes(sourceHost));
       if (externalPage) {
         logger.debug('Found existing external tab');
         return externalPage;

@@ -40,7 +40,7 @@ export async function applyToJobs(options: ApplyCommandOptions): Promise<void> {
   } else {
     const matched = await store.findByStatus(ApplicationStatus.MATCHED);
     candidates = matched
-      .filter(r => r.matchScore >= minScore)
+      .filter(r => r.source === 'naukri' && r.matchScore >= minScore)
       .sort((a, b) => b.matchScore - a.matchScore)
       .slice(0, maxApps);
   }
