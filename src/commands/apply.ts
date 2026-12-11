@@ -76,7 +76,7 @@ export async function applyToJobs(options: ApplyCommandOptions): Promise<void> {
     return;
   }
 
-  const context = await browserManager.launch({ headless: false, sessionPath });
+  const context = await browserManager.launch({ headless: config.scraping.headless, sessionPath });
 
   // Quick session check: navigate and wait for page to have enough content
   const checkPage = await context.newPage();

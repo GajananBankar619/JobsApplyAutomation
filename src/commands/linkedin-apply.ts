@@ -60,7 +60,7 @@ export async function linkedinApply(options: LinkedInApplyOptions): Promise<void
     return;
   }
 
-  const context = await browserManager.launch({ headless: false, sessionPath });
+  const context = await browserManager.launch({ headless: config.scraping.headless, sessionPath });
 
   // Validate LinkedIn session before starting the apply loop
   if (!dryRun) {
