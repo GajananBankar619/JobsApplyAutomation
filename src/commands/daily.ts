@@ -3,7 +3,7 @@
 
 import { loadConfig } from '../config/configLoader.js';
 import { logger } from '../utils/logger.js';
-import { scrapeNaukri, scrapeIndeed, scrapeLinkedIn } from './scrape.js';
+import { scrapeNaukri, scrapeLinkedIn } from './scrape.js';
 import { linkedinApply } from './linkedin-apply.js';
 import { matchJobs } from './match.js';
 import { applyToJobs } from './apply.js';
@@ -43,18 +43,6 @@ const DEFAULT_LINKEDIN_SEARCHES = [
   { keywords: 'API automation REST Assured', location: 'India' },
 ];
 
-const DEFAULT_INDEED_SEARCHES = [
-  // Playwright focus
-  { keywords: 'playwright test automation', location: undefined },
-  { keywords: 'SDET playwright', location: 'Pune' },
-  // Selenium + Java focus
-  { keywords: 'selenium java automation tester', location: undefined },
-  // API focus
-  { keywords: 'API automation REST Assured', location: undefined },
-  // General
-  { keywords: 'senior QA automation engineer', location: undefined },
-];
-
 export async function runDaily(options: DailyOptions): Promise<void> {
   const config = await loadConfig();
   const minScore = options.minScore ?? 50;
@@ -64,10 +52,6 @@ export async function runDaily(options: DailyOptions): Promise<void> {
   const naukriSearches = options.keywords && options.keywords.length > 0
     ? options.keywords.map(k => ({ keywords: k, location: options.locations?.[0] }))
     : DEFAULT_NAUKRI_SEARCHES;
-
-  const indeedSearches = options.keywords && options.keywords.length > 0
-    ? options.keywords.map(k => ({ keywords: k, location: options.locations?.[0] }))
-    : DEFAULT_INDEED_SEARCHES;
 
   logger.info('=== DAILY JOB APPLICATION PIPELINE ===\n');
 
@@ -87,22 +71,7 @@ export async function runDaily(options: DailyOptions): Promise<void> {
     }
   }
 
-  // Step 1b: Scrape Indeed
-  logger.info('\n--- Indeed ---');
-  for (const search of indeedSearches) {
-    try {
-      await scrapeIndeed({
-        keywords: search.keywords,
-        location: search.location,
-        pages: 2,
-        recent: true,
-      });
-    } catch (err) {
-      logger.warn(`Indeed "${search.keywords}" failed: ${err instanceof Error ? err.message : err}`);
-    }
-  }
-
-  // Step 1c: Scrape LinkedIn
+  // Step 1b: Scrape LinkedIn
   if (!options.skipLinkedin) {
     logger.info('\n--- LinkedIn ---');
     const liSearches = DEFAULT_LINKEDIN_SEARCHES;

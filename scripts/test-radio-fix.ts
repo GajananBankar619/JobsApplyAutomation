@@ -9,8 +9,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { LinkedInApplyFlow } from '../src/scrapers/linkedin/LinkedInApplyFlow.js';
 
-const JOB_URL = 'https://www.linkedin.com/jobs/view/4499342140';
-const JOB_ID = '4499342140';
+const JOB_URL = 'https://www.linkedin.com/jobs/view/4498375771';
+const JOB_ID = '4498375771';
 const SESSION_PATH = path.resolve('data/sessions/linkedin.json');
 const RESUME_PATH = path.resolve('Gajanan_Bankar_Resume.pdf');
 
