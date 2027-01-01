@@ -1,42 +1,46 @@
-LinkedIn Manual Apply — 22/12/2026
+LinkedIn Manual Apply — 1/1/2027
 Jobs that could not be auto-applied
 
-1. [external_form_error] Senior Quality Engineer (Playwright)
-   Company:  NCR Voyix
-   Apply at: https://in.linkedin.com/jobs/view/senior-quality-engineer-playwright-at-ncr-voyix-4504805151?position=25&pageNum=0&refId=k0XWFgRn6UGnsrF05F5Crw%3D%3D&trackingId=%2FDz10bkWokA9brCweaLlug%3D%3D
-
-2. [external_form_error] Selenium Playwright Automation Tester
-   Company:  Citi
-   Apply at: https://in.linkedin.com/jobs/view/selenium-playwright-automation-tester-at-citi-4504052180?position=21&pageNum=0&refId=k0XWFgRn6UGnsrF05F5Crw%3D%3D&trackingId=5SXvs0LrmuzINt2g7PiWJg%3D%3D
-
-3. [external_form_error] Senior QA Engineer - Java, Cucumber, Selenium, Playwright
-   Company:  Quest Global
-   Apply at: https://in.linkedin.com/jobs/view/senior-qa-engineer-java-cucumber-selenium-playwright-at-quest-global-4504418760?position=38&pageNum=0&refId=k0XWFgRn6UGnsrF05F5Crw%3D%3D&trackingId=MaD2q57%2F7wa57ZCP%2BKGIxQ%3D%3D
-
-4. [external_form_error] Associate Test Lead - Automation (Selenium, Playwright, Appium)
-   Company:  NEC Software Solutions (India)
-   Apply at: https://in.linkedin.com/jobs/view/associate-test-lead-automation-selenium-playwright-appium-at-nec-software-solutions-india-4503477358?position=8&pageNum=0&refId=zniebeUOFZ6nK7IrrSnOmg%3D%3D&trackingId=ENNF1t%2FrpPhHA9bxrfPH4w%3D%3D
-
-5. [external_form_error] Sr Software Engineer - QA Automation
-   Company:  MoneyGram
-   Apply at: https://in.linkedin.com/jobs/view/sr-software-engineer-qa-automation-at-moneygram-4502481456?position=15&pageNum=0&refId=zniebeUOFZ6nK7IrrSnOmg%3D%3D&trackingId=KSxanf27jlHy%2FpC3cUvkrg%3D%3D
-
-6. [external_form_error] QA Automation - Experienced Associate
-   Company:  PwC Acceleration Center India
-   Apply at: https://in.linkedin.com/jobs/view/qa-automation-experienced-associate-at-pwc-acceleration-center-india-4493821266?position=18&pageNum=0&refId=zniebeUOFZ6nK7IrrSnOmg%3D%3D&trackingId=TVFhz1xiedNY%2BghNRZOopA%3D%3D
-
-7. [external_form_error] Staff Engineer - QA Automation
-   Company:  Vensure Employer Solutions
-   Apply at: https://in.linkedin.com/jobs/view/staff-engineer-qa-automation-at-vensure-employer-solutions-4502008517?position=19&pageNum=0&refId=zniebeUOFZ6nK7IrrSnOmg%3D%3D&trackingId=G7df3YlvUUPhiswN6Hf4cA%3D%3D
-
-8. [external_form_error] IT Test Automation Engineer
+1. [form_error] Automation Tester (Selenium/Playwright)
    Company:  Eurofins
-   Apply at: https://in.linkedin.com/jobs/view/it-test-automation-engineer-at-eurofins-4503465989?position=46&pageNum=0&refId=zniebeUOFZ6nK7IrrSnOmg%3D%3D&trackingId=NB7orrHiU%2BsrnhPQMvahTw%3D%3D
+   Apply at: https://in.linkedin.com/jobs/view/automation-tester-selenium-playwright-at-eurofins-4507041697?position=36&pageNum=0&refId=cdtjEPSumfQYwxVrWiupsw%3D%3D&trackingId=qbI0NjD0WrqgPP%2Fd%2FNyOjg%3D%3D
 
-9. [external_form_error] Automation Engineer (SDET)
-   Company:  Dassault Systèmes
-   Apply at: https://in.linkedin.com/jobs/view/automation-engineer-sdet-at-dassault-syst%C3%A8mes-4504593608?position=20&pageNum=0&refId=k0XWFgRn6UGnsrF05F5Crw%3D%3D&trackingId=NEZe3ycZKly3YiSSln7LVg%3D%3D
+2. [external_form_error] Playwright Automation Lead
+   Company:  Zensar Technologies
+   Apply at: https://in.linkedin.com/jobs/view/playwright-automation-lead-at-zensar-technologies-4505889077?position=47&pageNum=0&refId=cdtjEPSumfQYwxVrWiupsw%3D%3D&trackingId=DH%2BzZ1GyByAbuuz7NFdn%2FQ%3D%3D
 
-10. [external_form_error] Test Automation Engineer
-   Company:  Nestlé Nespresso SA
-   Apply at: https://in.linkedin.com/jobs/view/test-automation-engineer-at-nestl%C3%A9-nespresso-sa-4504586815?position=30&pageNum=0&refId=k0XWFgRn6UGnsrF05F5Crw%3D%3D&trackingId=h0f%2Bu4ru3F%2FBfS506N859w%3D%3D
+3. [external_form_error] Playwright Automation Lead
+   Company:  Zensar Technologies
+   Apply at: https://in.linkedin.com/jobs/view/playwright-automation-lead-at-zensar-technologies-4505873745?position=49&pageNum=0&refId=cdtjEPSumfQYwxVrWiupsw%3D%3D&trackingId=orAnxajyq3BFl4pUJfQeQA%3D%3D
+
+4. [external_form_error] Playwright Automation Lead
+   Company:  Zensar Technologies
+   Apply at: https://in.linkedin.com/jobs/view/playwright-automation-lead-at-zensar-technologies-4506728233?position=14&pageNum=0&refId=poEePa5pBfDVgKoABGXDhg%3D%3D&trackingId=7tjmYWLhFkovAN3nLwJ7Zg%3D%3D
+
+5. [external_form_error] Senior QA Automation Engineer
+   Company:  Applicantz
+   Apply at: https://in.linkedin.com/jobs/view/senior-qa-automation-engineer-at-applicantz-4506147292?position=23&pageNum=0&refId=oJ%2Bse7dwRuSssz986Xkj7w%3D%3D&trackingId=AVgVoo%2F%2BJn%2BQ1OtiW7ntHA%3D%3D
+
+6. [external_form_error] Senior Software Automation Engineer
+   Company:  Sage
+   Apply at: https://in.linkedin.com/jobs/view/senior-software-automation-engineer-at-sage-4480975126?position=30&pageNum=0&refId=oJ%2Bse7dwRuSssz986Xkj7w%3D%3D&trackingId=fc74DNxTzKY%2FrxNn%2BGHFkQ%3D%3D
+
+7. [external_form_error] QA Automation Engineer
+   Company:  LSEG
+   Apply at: https://in.linkedin.com/jobs/view/qa-automation-engineer-at-lseg-4488685632?position=33&pageNum=0&refId=oJ%2Bse7dwRuSssz986Xkj7w%3D%3D&trackingId=eN22IwrNn2VcscQaNvxeLQ%3D%3D
+
+8. [external_form_error] Specialist Software Engineer - Test Automation
+   Company:  Societe Generale Global Solution Centre
+   Apply at: https://in.linkedin.com/jobs/view/specialist-software-engineer-test-automation-at-societe-generale-global-solution-centre-4505923647?position=37&pageNum=0&refId=oJ%2Bse7dwRuSssz986Xkj7w%3D%3D&trackingId=UTlWwSolbz1Zy1njvgQVkA%3D%3D
+
+9. [external_form_error] Manual & Automation Testing
+   Company:  Axis My India
+   Apply at: https://in.linkedin.com/jobs/view/manual-automation-testing-at-axis-my-india-4503886522?position=43&pageNum=0&refId=oJ%2Bse7dwRuSssz986Xkj7w%3D%3D&trackingId=uBtEfdwKORPBo77xvKNrxQ%3D%3D
+
+10. [external_form_error] Principal Software Automation Engineer
+   Company:  Sage
+   Apply at: https://in.linkedin.com/jobs/view/principal-software-automation-engineer-at-sage-4480958695?position=49&pageNum=0&refId=oJ%2Bse7dwRuSssz986Xkj7w%3D%3D&trackingId=%2F62ZMfLfkbSSgW1SOEoWkQ%3D%3D
+
+11. [external_form_error] Senior Software Engineer - SAP Automation testing
+   Company:  Commonwealth Bank
+   Apply at: https://in.linkedin.com/jobs/view/senior-software-engineer-sap-automation-testing-at-commonwealth-bank-4496746150?position=49&pageNum=0&refId=x%2BVXHq8ZUjROlh%2FABGoY0Q%3D%3D&trackingId=UBP9yyememRjBYrTjieqzw%3D%3D

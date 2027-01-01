@@ -17,6 +17,7 @@ export interface EmailApplyOptions {
   max?: number;
   open?: boolean;
   send?: boolean;
+  recent?: boolean;
 }
 
 const EMAIL_REGEX = /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g;
@@ -147,11 +148,14 @@ export async function emailApply(options: EmailApplyOptions): Promise<void> {
     }
   }
 
+  const cutoff = options.recent ? Date.now() - 24 * 60 * 60 * 1000 : 0;
+
   const candidates = allRecords
     .filter(r =>
       r.status !== ApplicationStatus.APPLIED &&
       !r.notes?.includes('email sent') &&
-      r.matchScore >= minScore
+      r.matchScore >= minScore &&
+      (!options.recent || new Date(r.scrapedAt).getTime() >= cutoff)
     )
     .sort((a, b) => b.matchScore - a.matchScore)
     .slice(0, maxJobs);

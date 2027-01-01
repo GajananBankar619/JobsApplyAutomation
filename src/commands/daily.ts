@@ -125,7 +125,7 @@ export async function runDaily(options: DailyOptions): Promise<void> {
   if (!options.skipEmail) {
     logger.info('\n[STEP 5/5] Finding email-apply jobs and opening Gmail compose...\n');
     try {
-      await emailApply({ minScore: 70, max: 10, open: !dryRun });
+      await emailApply({ minScore: 70, max: 10, open: !dryRun, recent: true });
     } catch (err) {
       logger.warn(`Email apply failed: ${err instanceof Error ? err.message : err}`);
     }
